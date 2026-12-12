@@ -1,0 +1,55 @@
+{
+  "target": "PR #42 (feat-orders-incremental)",
+  "tier": "High",
+  "tier_reason": "changes MERGE logic on a production mart",
+  "verified": [
+    "dbt compile --select state:modified+ -> 2 models compiled",
+    "dbt test --select fct_orders -> 6 of 7 passed, unique_order_id failed with 1204 duplicates"
+  ],
+  "unverified": [
+    "row counts before vs after on prod sample: no warehouse credentials in this sandbox"
+  ],
+  "needs_human": "This MERGE writes to marts.fct_orders in production. The data platform owner must sign off on the lookback window before merge.",
+  "findings": [
+    {
+      "path": "models/marts/fct_orders.sql",
+      "line": 42,
+      "prefix": "Needs fix",
+      "bug_class": "1-day lookback on sources that land up to 3 days late",
+      "claim": "The incremental filter `WHERE updated_at > (SELECT MAX(updated_at) - INTERVAL 1 DAY ...)` drops late rows.",
+      "evidence": "`stg_orders` has 1,204 rows with `updated_at` 2 to 3 days behind `loaded_at` since the 11-14 load.",
+      "fix": "Widen the lookback to 3 days or key it off `loaded_at`."
+    },
+    {
+      "path": "models/marts/fct_order_items.sql",
+      "line": 31,
+      "prefix": "Needs fix",
+      "bug_class": "1-day lookback on sources that land up to 3 days late",
+      "claim": "Same 1-day lookback drops late `stg_order_items` rows.",
+      "evidence": "The source shares the loader and the 2 to 3 day lag with `stg_orders`.",
+      "fix": "Apply the same 3-day lookback here."
+    },
+    {
+      "path": "models/marts/fct_orders.sql",
+      "line": 18,
+      "prefix": "Question",
+      "claim": "Is `order_id` unique in `stg_orders` after the dedup CTE was removed?",
+      "evidence": "`dbt test` reports 1,204 duplicate `order_id` values on the dev build.",
+      "fix": "Share the intended grain or restore the dedup."
+    },
+    {
+      "path": "models/staging/stg_orders.sql",
+      "line": 9,
+      "prefix": "Nit",
+      "claim": "`order_dt` is `order_date` everywhere else in `marts/`."
+    },
+    {
+      "path": "models/staging/stg_customers.sql",
+      "line": 55,
+      "prefix": "Pre-existing",
+      "claim": "`NOT IN (SELECT customer_id FROM deleted)` returns no rows when `deleted` holds a null id.",
+      "evidence": "`deleted.customer_id` is nullable per `schema.yml`.",
+      "fix": "Use `NOT EXISTS`; file as a follow-up, not this PR."
+    }
+  ]
+}

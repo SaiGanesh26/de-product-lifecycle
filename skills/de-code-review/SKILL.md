@@ -176,9 +176,11 @@ instead of the code, so:
 - **Talk about the code, not the person.** "This join fans out on `order_id`" rather than
   "you forgot to dedupe". No "I think", "maybe", or "consider perhaps": if you are not sure,
   it is a `Question:`, not a softened `Needs fix:`.
-- **One finding per comment, anchored to `path:line`.** Name the bug class once in the
-  summary ("all three incremental models use a 1-day lookback") instead of repeating it on
-  every instance.
+- **One finding per comment, one comment per instance, each at its own `path:line`.**
+  Three models with the same 1-day lookback get three inline comments, one on each model's
+  line, never one comment that says "same in X, Y, and Z". The author fixes code where the
+  comment sits; a bundled comment makes them hunt. Name the bug class once in the summary
+  and set `bug_class` on each finding so the summary can count the instances.
 - **Constructive means a way out.** Every blocking comment ends with the fix or the check
   that would resolve it. A comment that only says what is wrong leaves the author guessing.
 
@@ -192,42 +194,70 @@ staging column so the load fails loudly."
 
 Good: "`Nit:` `order_dt` is `order_date` everywhere else in `marts/`."
 
-When posting inline (`gh pr review --comment` or `gh api .../comments` with `path`, `line`,
-and `body`), post one comment per finding at its line in exactly this format, plus a single
-summary comment carrying the verdict and counts below. Never post a finding you cannot
-anchor to a line.
+### Posting to GitHub
+
+Write the findings to a JSON file, one object per finding (shape in
+[`templates/findings.example.json`](templates/findings.example.json)), then let
+[`scripts/review_payload.py`](scripts/review_payload.py) build both outputs from it so the
+report and the inline comments can never disagree:
+
+```bash
+gh pr diff 42 > pr.diff
+python3 scripts/review_payload.py findings.json --format review --diff pr.diff \
+    --repo owner/repo --pr 42 --out payload.json
+gh api repos/owner/repo/pulls/42/reviews --input payload.json
+```
+
+That posts **one review** whose body is the checkbox report and whose `comments[]` holds one
+inline comment per finding at its line. The script refuses a finding that anchors a second
+`file:line` inside its body, which is what a bundled comment looks like, and it moves a
+finding whose line is not in the diff into the body only (GitHub cannot anchor it) with a
+note saying so. Never post findings as a single summary comment that lists "the same
+change needed in" several places, and never post a finding you cannot anchor to a line
+except as that noted body item. The event is `REQUEST_CHANGES` when anything blocks,
+otherwise `COMMENT`; pass `--event APPROVE` yourself, the script never approves on its own.
+For a branch or working tree with no PR, `--format report` prints the same report to paste.
 
 ### Report template
+
+Every finding is a checkbox so the author, and whoever skims the PR later, can tick what is
+resolved and see at a glance what still needs attention. GitHub renders `- [ ]` in a review
+body as live checkboxes. `scripts/review_payload.py --format report` prints exactly this.
 
 ```
 ## Review: <PR / branch / path> | Tier: <Low|Medium|High> (<one-line reason>)
 
 **Verdict:** <Approve | Approve with fixes | Request changes | Needs human review>
 **Findings:** <n> blocking (Needs fix / Needs change / Needs human), <n> non-blocking,
-<n> pre-existing   (or: **No issues found.**)
+<n> pre-existing. One checkbox per finding; tick it when the fix lands.
+(or: **Findings:** No issues found.)
 
 ### What I verified
 - `<command>` -> <one-line result>
-- Could not verify: <what, and why it matters>
+- [ ] Could not verify: <what, and why it matters>
+
+### Bug classes (fix all instances in one pass)
+- <class>: <n> instances, each with its own comment below
 
 ### Blocking
-1. `path/to/file.sql:42` `Needs fix:` <claim>. <evidence>. <fix>.
-2. `path/to/dag.py:88` `Needs change:` ...
+- [ ] `path/to/file.sql:42` `Needs fix:` <claim>. <evidence>. <fix>.
+- [ ] `path/to/dag.py:88` `Needs change:` ...
 
 ### Non-blocking
-- `path:line` `Suggestion:` ...
-- `path:line` `Nit:` ...
-- `path:line` `Question:` ...
+- [ ] `path:line` `Question:` ...
+- [ ] `path:line` `Suggestion:` ...
+- [ ] `path:line` `Nit:` ...
 
-### Pre-existing
-- `path:line` `Pre-existing:` ... (follow-up, not this PR)
+### Pre-existing (follow-up, not this PR)
+- [ ] `path:line` `Pre-existing:` ...
 
 ### Needs a human
 <Only for High tier or when a check is missing: what a person must look at and why.>
 ```
 
 Always include the explicit finding count and, when clean, an explicit "No issues
-found." A review with no summary line reads as unfinished.
+found." A review with no summary line reads as unfinished. Blocking items come first so
+the top of the report is the part that needs attention.
 
 ## Where a human stays in the loop
 
