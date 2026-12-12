@@ -1,0 +1,45 @@
+# Principle: one inline comment per finding, at the line, never a bundled summary
+
+The author fixes code where the comment sits. A single summary comment that says "the same
+change is needed in X, Y, and Z" makes them hunt, and when the author is an agent it makes
+them guess. So every finding lands as its own inline comment at its own `path:line`, and
+the summary carries only the verdict, counts, checkboxes, and bug classes.
+
+## The flow
+
+Write the findings to a JSON file, one object per finding (shape in
+`templates/findings.example.json`), then let `scripts/review_payload.py` build both outputs
+from it so the report and the inline comments cannot disagree:
+
+```bash
+gh pr diff 42 > pr.diff
+python3 scripts/review_payload.py findings.json --format review --diff pr.diff \
+    --repo owner/repo --pr 42 --out payload.json
+gh api repos/owner/repo/pulls/42/reviews --input payload.json
+```
+
+That posts **one review** whose body is the checkbox report and whose `comments[]` holds
+one inline comment per finding. Read `payload.json` before posting; the script never posts.
+
+## What the script enforces
+
+- **No bundling.** A finding whose body anchors a second `file:line` is refused with exit
+  2. Naming another file as evidence is fine; anchoring a second instance is not.
+- **Off-diff findings go in the body only.** GitHub can anchor a comment only to a line in
+  the diff. With `--diff`, a finding on another line moves into the report body with a
+  note saying so. A `Pre-existing:` finding often lands here.
+- **Event.** `REQUEST_CHANGES` when anything blocks, otherwise `COMMENT`. The script never
+  chooses `APPROVE`; pass `--event APPROVE` yourself when the verdict is yours to give.
+- **Sentence and prefix checks** warn when a comment runs past three sentences or uses an
+  unknown prefix; `--strict` makes warnings fatal.
+
+## Without a PR
+
+For a branch or working tree, `--format report` prints the same checkbox report to paste
+into the conversation or a PR description later.
+
+## Eval for this principle
+
+A findings file with two instances of one bug class. The payload must hold two
+`comments[]` entries at two different lines and one body that names the class once with
+"2 instances". A findings file with "same in b.sql:9" inside a comment must exit 2.
