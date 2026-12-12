@@ -27,7 +27,10 @@ loaded into every review. Edit the bracketed parts, then delete this paragraph.
 - Every finding anchors to `path:line`. No guessed filenames.
 - Prefix each finding: `Needs fix:`, `Needs change:`, `Needs human:` (blocking); `Question:`, `Suggestion:`, `Nit:`, `Pre-existing:` (non-blocking). Three sentences max: claim, evidence, fix.
 - Give a concrete failure scenario and a way to verify it.
-- Open with a summary: finding counts, or an explicit "No issues found."
+- One inline comment per instance at its own line. Never bundle "same change in X, Y, Z"
+  into one comment; name the bug class once in the summary instead.
+- Open with a summary: finding counts, or an explicit "No issues found." Every finding in
+  the summary is a `- [ ]` checkbox, blocking ones first.
 - Do not re-report findings from earlier rounds. After three rounds, recommend rethinking
   the approach instead of adding findings.
 
