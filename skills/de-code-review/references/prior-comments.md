@@ -12,17 +12,42 @@ Where this does make the cycle faster: no duplicate threads, bot noise turned in
 threads with a reason, and on round two and later a clear view of what round one asked for
 so you check that each fix landed instead of re-reading the whole diff.
 
+## Your own comments from the last round
+
+On round two the threads the skill posted in round one are prior threads too, and that is
+the point: each one is checked for a landed fix, answered in its own thread, and never
+posted twice. The worksheet knows which threads are yours because every body the payload
+script emits carries a hidden marker, `<!-- de-code-review run:<id> install:<id> -->`,
+which GitHub hides when rendering and returns through the API. A thread whose install id
+matches this machine's is flagged `self` and sorted first as "yours, round N". A thread in
+the skill's comment shape without a matching marker is `skill_authored` but not yours: a
+colleague running the same plugin, or a thread from before the marker existed. Those are
+verified from scratch like a bot's.
+
+For a self thread the statuses read: `stale` when a later commit changed the lines (reply
+"fixed in abc123, resolving"), `confirmed` when it still applies (your finding at that
+line becomes a reply "still applies on the current head", never a second comment), and
+`refuted` when the author answered with a reason that holds (reply "agreed, resolving").
+
 ## Step 0: peek, do not read
 
 ```bash
 python3 scripts/prior_comments.py --repo owner/repo --pr 42 --peek
 ```
 
-Counts only: threads, bot versus human, outdated threads, paths with threads, the round
-number, and the last commit reviewed. No comment bodies, so nothing anchors you. Round two
-or later means the diff to review is `git diff <last commit reviewed>...HEAD`, not the
-whole PR. Three or more rounds means stop finding and ask the author to rethink the
-approach.
+Counts only: threads, how many are yours and from which rounds, bot versus human, outdated
+threads, paths with threads, the round number, and the last commit reviewed. No comment
+bodies, so nothing anchors you. Round two or later means the diff to review is
+`git diff <last commit reviewed>...HEAD`, not the whole PR. Three or more rounds means stop
+finding and ask the author to rethink the approach.
+
+Record the head SHA you review at the same moment you take the diff, from one fetch, so the
+line numbers and the commit cannot disagree:
+
+```bash
+gh pr view 42 --json headRefOid --jq .headRefOid > reviewed.sha   # or git rev-parse FETCH_HEAD after fetching pull/42/head
+gh pr diff 42 > pr.diff
+```
 
 ## Step 4: triage each thread with the principles
 
@@ -71,8 +96,10 @@ the review command and a loop that posts the replies.
 
 ## Eval for this principle
 
-A findings file with a `Needs fix:` at `fct_orders.sql:42` and a worksheet where a bot
-thread at the same line is `confirmed`. The payload must hold one fewer inline comment than
+A worksheet with one thread carrying this machine's install id in its marker must flag it
+`self`, sort it first, and the peek must say "1 of yours from round N". A findings file
+with a `Needs fix:` at `fct_orders.sql:42` and a worksheet where a bot
+thread at the same line is `confirmed` The payload must hold one fewer inline comment than
 findings, one reply at that thread containing the finding's evidence, and a report line
 for the thread marked "reply queued". The same worksheet with every thread `open` must
 print a duplicate warning for that line and exit 2 under `--strict`.

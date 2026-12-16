@@ -1,19 +1,25 @@
 {
   "summary": {
-    "threads": 4,
+    "threads": 5,
+    "self_threads": 1,
+    "self_rounds": [
+      3
+    ],
+    "skill_threads_other_installs": 0,
     "by_author": {
       "claude[bot]": 3,
-      "dana-reviews": 1
+      "dana-reviews": 1,
+      "pr-reviewer": 1
     },
     "bot_threads": 3,
-    "human_threads": 1,
+    "human_threads": 2,
     "outdated_threads": 1,
     "paths": [
       "models/marts/fct_order_items.sql",
       "models/marts/fct_orders.sql",
       "models/staging/stg_orders.sql"
     ],
-    "round": 3,
+    "round": 4,
     "last_commit_reviewed": "7f3a1c9"
   },
   "statuses": [
@@ -26,6 +32,9 @@
   "threads": [
     {
       "thread_id": 9001,
+      "self": false,
+      "skill_authored": false,
+      "run_id": null,
       "path": "models/marts/fct_orders.sql",
       "line": 42,
       "outdated": false,
@@ -44,6 +53,9 @@
     },
     {
       "thread_id": 9002,
+      "self": false,
+      "skill_authored": false,
+      "run_id": null,
       "path": "models/staging/stg_orders.sql",
       "line": 12,
       "outdated": false,
@@ -62,6 +74,9 @@
     },
     {
       "thread_id": 9003,
+      "self": false,
+      "skill_authored": false,
+      "run_id": null,
       "path": "models/marts/fct_order_items.sql",
       "line": 50,
       "outdated": false,
@@ -80,6 +95,9 @@
     },
     {
       "thread_id": 9004,
+      "self": false,
+      "skill_authored": false,
+      "run_id": null,
       "path": "models/marts/fct_orders.sql",
       "line": 77,
       "outdated": true,
@@ -95,6 +113,27 @@
       "body": "Why was the dedup CTE removed here?",
       "status": "stale",
       "note": "The dedup CTE is back at models/marts/fct_orders.sql:18 as of commit 6b5adfc."
+    },
+    {
+      "thread_id": 9006,
+      "self": true,
+      "skill_authored": true,
+      "run_id": "11111111-1111-4111-8111-111111111111",
+      "path": "models/marts/fct_orders.sql",
+      "line": 18,
+      "outdated": false,
+      "side": "RIGHT",
+      "author": "pr-reviewer",
+      "bot": false,
+      "review_id": 503,
+      "commit_id": "7f3a1c9",
+      "created_at": "2026-12-11T10:00:00Z",
+      "replies": 0,
+      "last_reply_by": null,
+      "url": "https://github.com/o/r/pull/42#discussion_r9006",
+      "body": "`Question:` Is `order_id` unique in `stg_orders` after the dedup CTE was removed? `dbt test` reports 1,204 duplicate `order_id` values on the dev build. Share the intended grain or restore the dedup.",
+      "status": "confirmed",
+      "note": ""
     }
   ]
 }

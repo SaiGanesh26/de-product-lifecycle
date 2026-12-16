@@ -42,10 +42,15 @@ Every line carries `schema_version`, `record`, `run_id`, `ts` (UTC), `install_id
 `commands_run`, `could_not_verify`, `duration_s`, `second_reviewer`, `findings_total`,
 `findings_by_prefix`, `bug_classes`, `inline_comments`, `thread_replies`,
 `off_diff_findings`, `bundled_comments` (a conformance count; it must be 0),
-`prior_threads`, `prior_by_status`.
+`prior_threads`, `prior_by_status`, `prior_self_threads`, `prior_by_status_self` (the
+skill's own earlier threads, split out), `commit` (the SHA reviewed), `head_now` (head at
+posting), `held_findings` (findings whose lines changed between the two).
 
 **comment:** `anchor` (`path:line`), `prefix`, `bug_class`, `has_evidence` (an evidence
-sentence was present), `sentences`, `confirms_prior`, `posted_as` (inline, reply, or body).
+sentence was present), `sentences`, `confirms_prior`, `posted_as` (inline, reply, body, or held).
+
+Every posted body carries the run id in a hidden marker (see `posting.md`), so an outcome
+record can later join a GitHub thread back to its run without storing comment ids.
 
 A later `outcome` record will join on `run_id` and the GitHub comment id once phase 2
 lands; the `comment` record is shaped so that join needs nothing added here.
