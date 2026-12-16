@@ -33,6 +33,9 @@ loaded into every review. Edit the bracketed parts, then delete this paragraph.
   the summary is a `- [ ]` checkbox, blocking ones first.
 - Do not re-report findings from earlier rounds. After three rounds, recommend rethinking
   the approach instead of adding findings.
+- Comments already on the PR are triaged after your own pass, never read before it: reply
+  in the existing thread with evidence (confirmed, refuted, stale, or style), never open a
+  second thread at the same line.
 
 ## Known noisy areas (do not flag)
 

@@ -11,8 +11,15 @@ produces two things from the same data so they can never drift apart:
            own path and line. Findings are never bundled: ten instances of one bug class
            become ten inline comments, and the class is named once in the body.
 
-The script only writes files and prints the exact `gh api` command. It never posts; the
-reviewer runs the printed command after reading the payload.
+With --prior WORKSHEET (from prior_comments.py, statuses filled in) the comments already on
+the PR join the output: a finding at a thread marked `confirmed` becomes a reply in that
+thread instead of a new comment, `refuted`, `stale`, and `style` threads get a reply with
+the evidence and are listed to resolve, and the report gains a "Prior comments" section
+with one checkbox per thread. A finding that duplicates a thread not marked confirmed is a
+warning: triage the thread instead of opening a second one.
+
+The script only writes files and prints the exact `gh api` commands. It never posts; the
+reviewer runs the printed commands after reading the payload.
 
 Findings file shape (see templates/findings.example.json):
 
@@ -34,6 +41,8 @@ BLOCKING = ("Needs fix", "Needs change", "Needs human")
 NON_BLOCKING = ("Question", "Suggestion", "Nit")
 PRE_EXISTING = ("Pre-existing",)
 PREFIXES = BLOCKING + NON_BLOCKING + PRE_EXISTING
+PRIOR_STATUSES = ("open", "confirmed", "refuted", "stale", "style")
+LINE_SLOP = 2  # a finding within this many lines of a thread's anchor is "the same place"
 
 
 def load(path):
@@ -81,6 +90,76 @@ def validate(findings):
     return errors, warnings
 
 
+def load_prior(path):
+    try:
+        ws = json.loads(Path(path).read_text())
+    except (OSError, json.JSONDecodeError) as e:
+        sys.exit(f"error: cannot read prior worksheet {path}: {e}")
+    ts = ws.get("threads") if isinstance(ws, dict) else None
+    if not isinstance(ts, list):
+        sys.exit("error: prior worksheet must be the JSON prior_comments.py wrote, with a `threads` list")
+    for t in ts:
+        if t.get("status", "open") not in PRIOR_STATUSES:
+            sys.exit(f"error: thread {t.get('thread_id')}: status `{t.get('status')}` not one of {', '.join(PRIOR_STATUSES)}")
+    return ws
+
+
+def same_place(f, t):
+    return f.get("path") == t.get("path") and t.get("line") is not None and abs(int(f["line"]) - int(t["line"])) <= LINE_SLOP
+
+
+def triage_prior(ws, findings):
+    """Turn triaged threads into replies. Returns (replies, consumed_finding_ids, warnings)."""
+    replies, consumed, warnings = [], set(), []
+    for t in ws["threads"]:
+        who = f"@{t.get('author', '?')}"
+        status, note = t.get("status", "open"), (t.get("note") or "").strip()
+        matches = [f for f in findings if same_place(f, t)]
+        if status == "confirmed":
+            if matches:
+                f = matches[0]
+                consumed.add(id(f))
+                body = comment_body(f) + f" (Confirms {who}; verified rather than re-posted.)"
+            else:
+                if not note:
+                    warnings.append(f"thread {t['thread_id']}: confirmed without a note; add the command or evidence")
+                body = f"`Confirmed:` {note or 'verified as described.'}"
+            replies.append({"comment_id": t["thread_id"], "path": t["path"], "line": t["line"], "status": status, "body": body, "resolve": False})
+        elif status == "refuted":
+            if not note:
+                warnings.append(f"thread {t['thread_id']}: refuted without evidence; say what you ran")
+            replies.append({"comment_id": t["thread_id"], "path": t["path"], "line": t["line"], "status": status,
+                            "body": f"`Refuted:` {note or 'could not reproduce.'} Resolving.", "resolve": True})
+        elif status == "stale":
+            why = note or ("the line this comment anchored has changed since." if t.get("outdated") else "addressed in a later commit.")
+            replies.append({"comment_id": t["thread_id"], "path": t["path"], "line": t["line"], "status": status,
+                            "body": f"`Stale:` {why} Resolving.", "resolve": True})
+        elif status == "style":
+            replies.append({"comment_id": t["thread_id"], "path": t["path"], "line": t["line"], "status": status,
+                            "body": f"`Style:` linters own this, not review. {note} Resolving.".replace("  ", " "), "resolve": True})
+        else:
+            warnings.append(f"thread {t['thread_id']} at {t.get('path')}:{t.get('line')} by {who} is still `open`; triage it")
+            for f in matches:
+                warnings.append(f"finding at {f['path']}:{f['line']} duplicates open thread {t['thread_id']} by {who}; "
+                                "mark the thread confirmed to reply there instead of opening a second comment")
+    return replies, consumed, warnings
+
+
+def prior_section(ws, replies):
+    """Checkbox per prior thread, confirmed and open first since those still need the author."""
+    order = {"confirmed": 0, "open": 1, "refuted": 2, "stale": 3, "style": 4}
+    by_id = {r["comment_id"]: r for r in replies}
+    s = ws.get("summary", {})
+    out = ["", f"### Prior comments ({len(ws['threads'])} threads already on the PR, round {s.get('round', '?')})"]
+    for t in sorted(ws["threads"], key=lambda t: order.get(t.get("status", "open"), 9)):
+        r = by_id.get(t["thread_id"])
+        tag = ("reply queued, resolve" if r and r["resolve"] else "reply queued" if r else "not triaged")
+        status = t.get("status", "open").capitalize()
+        note = (t.get("note") or "").strip()
+        out.append(f"- [ ] `{t['path']}:{t['line']}` @{t.get('author', '?')}: {status}. {note} ({tag})".replace(".  (", ". ("))
+    return out
+
+
 def comment_body(f):
     parts = [f["claim"].strip()]
     for k in ("evidence", "fix"):
@@ -106,7 +185,7 @@ def verdict(findings):
     return "Approve", "COMMENT"
 
 
-def report(data, not_inline=()):
+def report(data, not_inline=(), prior=None, replies=()):
     fs = data["findings"]
     blocking = [f for f in fs if f["prefix"] in BLOCKING]
     non_blocking = [f for f in fs if f["prefix"] in NON_BLOCKING]
@@ -137,23 +216,32 @@ def report(data, not_inline=()):
         if group:
             out += ["", f"### {title}"]
             out += [checkbox(f, id(f) not in not_inline) for f in group]
+    if prior:
+        out += prior_section(prior, replies)
     if data.get("needs_human"):
         out += ["", "### Needs a human", data["needs_human"].strip()]
     return "\n".join(out) + "\n"
 
 
-def review_payload(data, diff_lines=None):
-    """Build the POST /pulls/{n}/reviews body. diff_lines: optional {path: set(lines)} limiting inline posts."""
+def review_payload(data, diff_lines=None, prior=None):
+    """Build the POST /pulls/{n}/reviews body plus thread replies.
+
+    diff_lines: optional {path: set(lines)} limiting inline posts. prior: a triaged worksheet;
+    findings that confirm a thread become replies there and leave comments[].
+    """
     fs = data["findings"]
     not_inline = set()
     comments = []
+    replies, consumed, prior_warnings = triage_prior(prior, fs) if prior else ([], set(), [])
     for f in fs:
+        if id(f) in consumed:
+            continue
         if diff_lines is not None and f["line"] not in diff_lines.get(f["path"], set()):
             not_inline.add(id(f))
             continue
         comments.append({"path": f["path"], "line": f["line"], "side": f.get("side", "RIGHT"), "body": comment_body(f)})
     _, event = verdict(fs)
-    return {"body": report(data, not_inline), "event": event, "comments": comments}, not_inline
+    return {"body": report(data, not_inline, prior, replies), "event": event, "comments": comments}, not_inline, replies, prior_warnings
 
 
 def parse_diff_lines(diff_text):
@@ -182,6 +270,7 @@ def main():
     p.add_argument("--repo", help="owner/name, used only to print the gh api command")
     p.add_argument("--pr", type=int, help="PR number, used only to print the gh api command")
     p.add_argument("--diff", help="unified diff file (gh pr diff N > pr.diff); findings off the diff go in the body only")
+    p.add_argument("--prior", help="triaged worksheet from prior_comments.py; confirmed threads get the finding as a reply, not a new comment")
     p.add_argument("--event", choices=["COMMENT", "REQUEST_CHANGES", "APPROVE"],
                    help="override the review event; APPROVE is never chosen automatically")
     p.add_argument("--out", help="write the output here instead of stdout")
@@ -197,20 +286,45 @@ def main():
             print(f"error: {e}", file=sys.stderr)
         sys.exit(2)
 
+    prior = load_prior(a.prior) if a.prior else None
+    if prior and a.format == "review" and not a.out:
+        p.error("--prior with --format review needs --out, so the replies can be written beside the payload")
+
     if a.format == "report":
-        text = report(data)
+        replies, _, prior_warnings = triage_prior(prior, data["findings"]) if prior else ([], set(), [])
+        for w in prior_warnings:
+            print(f"warning: {w}", file=sys.stderr)
+        if a.strict and prior_warnings:
+            sys.exit(2)
+        text = report(data, (), prior, replies)
     else:
         diff_lines = parse_diff_lines(Path(a.diff).read_text()) if a.diff else None
-        payload, not_inline = review_payload(data, diff_lines)
+        payload, not_inline, replies, prior_warnings = review_payload(data, diff_lines, prior)
+        for w in prior_warnings:
+            print(f"warning: {w}", file=sys.stderr)
+        if a.strict and prior_warnings:
+            sys.exit(2)
         if a.event:
             payload["event"] = a.event
         if not_inline:
             print(f"note: {len(not_inline)} finding(s) are not on diff lines and appear in the body only", file=sys.stderr)
         text = json.dumps(payload, indent=2) + "\n"
-        print(f"{len(payload['comments'])} inline comments, event {payload['event']}", file=sys.stderr)
+        print(f"{len(payload['comments'])} inline comments, {len(replies)} thread replies, event {payload['event']}", file=sys.stderr)
         target = a.out or "<payload.json>"
-        if a.repo and a.pr:
-            print(f"post with: gh api repos/{a.repo}/pulls/{a.pr}/reviews --input {target}", file=sys.stderr)
+        repo_pr = f"repos/{a.repo}/pulls/{a.pr}" if a.repo and a.pr else "repos/OWNER/REPO/pulls/N"
+        if replies:
+            rdir = Path(f"{a.out}.replies")
+            rdir.mkdir(exist_ok=True)
+            for r in replies:
+                (rdir / f"{r['comment_id']}.json").write_text(json.dumps({"body": r["body"]}, indent=2) + "\n")
+            to_resolve = [str(r["comment_id"]) for r in replies if r["resolve"]]
+            print(f"wrote {len(replies)} replies under {rdir}/", file=sys.stderr)
+            print(f"post review:  gh api {repo_pr}/reviews --input {target}", file=sys.stderr)
+            print(f"post replies: for f in {rdir}/*.json; do gh api {repo_pr}/comments/$(basename $f .json)/replies --input $f; done", file=sys.stderr)
+            if to_resolve:
+                print(f"then resolve threads {', '.join(to_resolve)} in the GitHub UI or with the GraphQL resolveReviewThread mutation; REST cannot resolve a thread", file=sys.stderr)
+        elif a.repo and a.pr:
+            print(f"post with: gh api {repo_pr}/reviews --input {target}", file=sys.stderr)
 
     if a.out:
         Path(a.out).write_text(text)

@@ -28,8 +28,9 @@ and an eval that tests it. Open the reference at the step that needs it.
    "finance trusts the number". A `COALESCE` closes the ticket and defeats the goal.
 5. **Assume it is wrong and try to show how.** Check the raw inputs, not the author's
    description of them. [`de-failure-modes.md`](references/de-failure-modes.md)
-6. **A fresh pair of eyes, unanchored.** The second reviewer never sees your findings.
-   [`second-opinion.md`](references/second-opinion.md)
+6. **A fresh pair of eyes, unanchored.** The second reviewer never sees your findings, and
+   comments already on the PR enter the vote after your pass, never before.
+   [`second-opinion.md`](references/second-opinion.md), [`prior-comments.md`](references/prior-comments.md)
 7. **Report only real bugs, prefixed, anchored, three sentences.** Style belongs to linters.
    Every finding is a checkbox the author can tick. [`reporting.md`](references/reporting.md)
 8. **One inline comment per finding at its line, never a bundled summary.** Ten instances
@@ -43,7 +44,10 @@ and an eval that tests it. Open the reference at the step that needs it.
 
 In order of preference: a PR number (`gh pr diff`, `gh pr view`), a branch against its base
 (`git diff main...HEAD`), the working tree (`git diff` plus untracked files), or explicit
-paths. Read the **actual diff**, not the PR description's summary of it. Then set the tier.
+paths. Read the **actual diff**, not the PR description's summary of it. For a PR, run
+`scripts/prior_comments.py --peek` first: it says how many threads already exist and which
+round this is, without showing their bodies. Round two or later reviews only the diff since
+the last reviewed commit. Then set the tier.
 
 | Tier | What is in the diff | What review looks like |
 |---|---|---|
@@ -90,7 +94,9 @@ Open [`references/second-opinion.md`](references/second-opinion.md). Pick the re
 through the `lifecycle-router` (`resolve.py resolve review.code`), hand it the diff, the
 tier, `REVIEW.md`, and the failure-mode reference, and nothing of yours. Then vote: both
 surfaced it, or one can back it with a command, it goes in; otherwise it is a `Question:`
-or dropped.
+or dropped. Comments already on the PR join this vote: write the worksheet with
+`prior_comments.py`, verify each thread the same way, and mark it confirmed, refuted,
+stale, or style, as [`references/prior-comments.md`](references/prior-comments.md) lays out.
 
 ## Step 5: Filter, write, post
 
@@ -98,7 +104,8 @@ Open [`references/reporting.md`](references/reporting.md) for the prefixes, the 
 form, and the checkbox report template. Write the findings to a JSON file, one object per
 finding, in the shape of [`templates/findings.example.json`](templates/findings.example.json).
 Then [`scripts/review_payload.py`](scripts/review_payload.py) builds the report and, for a
-PR, the GitHub review payload with one inline comment per finding; the flow and what the
+PR, the GitHub review payload with one inline comment per finding; with `--prior` it
+replies inside existing threads instead of opening second ones. The flow and what the
 script enforces are in [`references/posting.md`](references/posting.md). For a High tier,
 or when a check is missing, fill the "Needs a human" section as
 [`references/human-in-the-loop.md`](references/human-in-the-loop.md) describes, and when

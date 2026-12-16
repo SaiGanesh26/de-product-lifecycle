@@ -88,6 +88,9 @@ exactly this from a findings file (shape in `templates/findings.example.json`).
 ### Pre-existing (follow-up, not this PR)
 - [ ] `path:line` `Pre-existing:` ...
 
+### Prior comments (<n> threads already on the PR, round <r>)
+- [ ] `path:line` @author: <Confirmed|Refuted|Stale|Style>. <evidence> (reply queued[, resolve])
+
 ### Needs a human
 <Only for High tier or when a check is missing: what a person must look at and why.>
 ```
