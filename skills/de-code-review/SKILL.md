@@ -39,6 +39,8 @@ and an eval that tests it. Open the reference at the step that needs it.
    that resolves it.
 10. **A named person answers for what ships.** Say where a human must look, and when a bug
     escapes, encode what was missing. [`human-in-the-loop.md`](references/human-in-the-loop.md)
+11. **A review you cannot measure cannot be tuned.** Every run logs what it produced to a
+    local dashboard; behaviour is the feedback users never type. [`metrics.md`](references/metrics.md)
 
 ## Step 0: Pin down the target and the risk tier
 
@@ -110,6 +112,14 @@ script enforces are in [`references/posting.md`](references/posting.md). For a H
 or when a check is missing, fill the "Needs a human" section as
 [`references/human-in-the-loop.md`](references/human-in-the-loop.md) describes, and when
 something slips through later, encode what was missing there too.
+
+## Step 6: Log the run
+
+Fill `meta` in the findings file (rung reached, commands run, duration, second reviewer),
+then after posting run `scripts/review_metrics.py append <payload>.run.json`. It appends
+the run to the local log, refreshes the dashboard, and prints its `file://` URL; give the
+user that URL. [`references/metrics.md`](references/metrics.md) has the schema and what
+stays on the machine.
 
 ## Setting up a project
 

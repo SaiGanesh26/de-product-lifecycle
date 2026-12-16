@@ -1,4 +1,13 @@
 {
+  "meta": {
+    "mode": "local",
+    "repo": "o/r",
+    "pr": 42,
+    "rung_reached": 3,
+    "commands_run": 2,
+    "duration_s": 540,
+    "second_reviewer": "ecc:code-reviewer"
+  },
   "target": "PR #42 (feat-orders-incremental)",
   "tier": "High",
   "tier_reason": "changes MERGE logic on a production mart",

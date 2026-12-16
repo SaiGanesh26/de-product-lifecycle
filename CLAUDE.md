@@ -14,6 +14,8 @@ end every step in something runnable.
 - `skills/<name>/SKILL.md` plus optional `scripts/`, `templates/`, `references/`.
 - `agents/<name>.md`: decision flows with their own context; preload skills via `skills:`.
 - `hooks/hooks.json`: plugin hooks. Keep them fast, silent, and opt-in.
+- `docs/adr/`: architecture decision records for choices the code does not explain. Amend
+  the record when a later phase lands rather than writing a new one.
 - `commands/`, `workflows/`, `.mcp.json`: slash commands, multi-agent loops, and MCP servers
   when a flow needs them. Any component kind is welcome; each joins the lifecycle by being
   declared as a provider or fallback in `lifecycle.json`, and each gets a row in the README.
