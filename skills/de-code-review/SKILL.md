@@ -47,9 +47,10 @@ and an eval that tests it. Open the reference at the step that needs it.
 In order of preference: a PR number (`gh pr diff`, `gh pr view`), a branch against its base
 (`git diff main...HEAD`), the working tree (`git diff` plus untracked files), or explicit
 paths. Read the **actual diff**, not the PR description's summary of it. For a PR, run
-`scripts/prior_comments.py --peek` first: it says how many threads already exist and which
-round this is, without showing their bodies. Round two or later reviews only the diff since
-the last reviewed commit. Then set the tier.
+`scripts/prior_comments.py --peek` first: it says how many threads already exist, how many
+are yours from earlier rounds, and which round this is, without showing their bodies.
+Record the head SHA at the moment you take the diff. Round two or later reviews only the
+diff since the last reviewed commit. Then set the tier.
 
 | Tier | What is in the diff | What review looks like |
 |---|---|---|
@@ -107,8 +108,10 @@ form, and the checkbox report template. Write the findings to a JSON file, one o
 finding, in the shape of [`templates/findings.example.json`](templates/findings.example.json).
 Then [`scripts/review_payload.py`](scripts/review_payload.py) builds the report and, for a
 PR, the GitHub review payload with one inline comment per finding; with `--prior` it
-replies inside existing threads instead of opening second ones. The flow and what the
-script enforces are in [`references/posting.md`](references/posting.md). For a High tier,
+replies inside existing threads instead of opening second ones, and with `--commit` the
+review is pinned to the SHA you reviewed. Read head again before posting; if it moved, pass
+`--head-now` and `--moved` so findings on changed lines are held rather than posted stale.
+The flow and what the script enforces are in [`references/posting.md`](references/posting.md). For a High tier,
 or when a check is missing, fill the "Needs a human" section as
 [`references/human-in-the-loop.md`](references/human-in-the-loop.md) describes, and when
 something slips through later, encode what was missing there too.

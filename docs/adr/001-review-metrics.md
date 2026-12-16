@@ -68,6 +68,13 @@ Right as a later `--sink`, not as the default; the JSON Lines log is the seam fo
 4. Outcomes are classified at PR close; reverts by a separate fourteen-day scheduled job.
 5. This record lives at `docs/adr/` and is amended as each phase lands.
 
+## Amendment, 2026-12-16: the thread-to-run join
+
+Every body the payload script posts now ends with a hidden marker carrying the run id and
+the machine's install id. Phase 2's outcome records can therefore join a GitHub thread back
+to its run through the marker alone, so the repo scope no longer needs to store comment ids,
+and the privacy table for that scope loses its one identifier.
+
 ## Consequences
 
 Easier: tuning `REVIEW.md` from acceptance rates once phase 2 lands, proving a skill change

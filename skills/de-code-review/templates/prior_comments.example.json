@@ -1,7 +1,104 @@
 [
-  {"id": 9001, "pull_request_review_id": 501, "in_reply_to_id": null, "path": "models/marts/fct_orders.sql", "line": 42, "original_line": 42, "side": "RIGHT", "commit_id": "7f3a1c9e000000000000000000000000000000aa", "created_at": "2026-12-10T09:12:00Z", "html_url": "https://github.com/o/r/pull/42#discussion_r9001", "user": {"login": "claude[bot]", "type": "Bot"}, "body": "The incremental filter uses a 1 day lookback but the source can arrive late. Consider widening the window."},
-  {"id": 9002, "pull_request_review_id": 501, "in_reply_to_id": null, "path": "models/staging/stg_orders.sql", "line": 12, "original_line": 12, "side": "RIGHT", "commit_id": "7f3a1c9e000000000000000000000000000000aa", "created_at": "2026-12-10T09:12:05Z", "html_url": "https://github.com/o/r/pull/42#discussion_r9002", "user": {"login": "claude[bot]", "type": "Bot"}, "body": "Nit: prefer lowercase SQL keywords for consistency with the rest of the file."},
-  {"id": 9003, "pull_request_review_id": 501, "in_reply_to_id": null, "path": "models/marts/fct_order_items.sql", "line": 50, "original_line": 50, "side": "RIGHT", "commit_id": "7f3a1c9e000000000000000000000000000000aa", "created_at": "2026-12-10T09:12:10Z", "html_url": "https://github.com/o/r/pull/42#discussion_r9003", "user": {"login": "claude[bot]", "type": "Bot"}, "body": "This LEFT JOIN to dim_products may fan out rows if product_id is not unique."},
-  {"id": 9004, "pull_request_review_id": 502, "in_reply_to_id": null, "path": "models/marts/fct_orders.sql", "line": null, "original_line": 77, "side": "RIGHT", "commit_id": "7f3a1c9e000000000000000000000000000000aa", "created_at": "2026-12-10T14:30:00Z", "html_url": "https://github.com/o/r/pull/42#discussion_r9004", "user": {"login": "dana-reviews", "type": "User"}, "body": "Why was the dedup CTE removed here?"},
-  {"id": 9005, "pull_request_review_id": null, "in_reply_to_id": 9004, "path": "models/marts/fct_orders.sql", "line": null, "original_line": 77, "side": "RIGHT", "commit_id": "7f3a1c9e000000000000000000000000000000aa", "created_at": "2026-12-10T15:02:00Z", "html_url": "https://github.com/o/r/pull/42#discussion_r9005", "user": {"login": "pr-author", "type": "User"}, "body": "Restored it in the latest push."}
+ {
+  "id": 9001,
+  "pull_request_review_id": 501,
+  "in_reply_to_id": null,
+  "path": "models/marts/fct_orders.sql",
+  "line": 42,
+  "original_line": 42,
+  "side": "RIGHT",
+  "commit_id": "7f3a1c9e000000000000000000000000000000aa",
+  "created_at": "2026-12-10T09:12:00Z",
+  "html_url": "https://github.com/o/r/pull/42#discussion_r9001",
+  "user": {
+   "login": "claude[bot]",
+   "type": "Bot"
+  },
+  "body": "The incremental filter uses a 1 day lookback but the source can arrive late. Consider widening the window."
+ },
+ {
+  "id": 9002,
+  "pull_request_review_id": 501,
+  "in_reply_to_id": null,
+  "path": "models/staging/stg_orders.sql",
+  "line": 12,
+  "original_line": 12,
+  "side": "RIGHT",
+  "commit_id": "7f3a1c9e000000000000000000000000000000aa",
+  "created_at": "2026-12-10T09:12:05Z",
+  "html_url": "https://github.com/o/r/pull/42#discussion_r9002",
+  "user": {
+   "login": "claude[bot]",
+   "type": "Bot"
+  },
+  "body": "Nit: prefer lowercase SQL keywords for consistency with the rest of the file."
+ },
+ {
+  "id": 9003,
+  "pull_request_review_id": 501,
+  "in_reply_to_id": null,
+  "path": "models/marts/fct_order_items.sql",
+  "line": 50,
+  "original_line": 50,
+  "side": "RIGHT",
+  "commit_id": "7f3a1c9e000000000000000000000000000000aa",
+  "created_at": "2026-12-10T09:12:10Z",
+  "html_url": "https://github.com/o/r/pull/42#discussion_r9003",
+  "user": {
+   "login": "claude[bot]",
+   "type": "Bot"
+  },
+  "body": "This LEFT JOIN to dim_products may fan out rows if product_id is not unique."
+ },
+ {
+  "id": 9004,
+  "pull_request_review_id": 502,
+  "in_reply_to_id": null,
+  "path": "models/marts/fct_orders.sql",
+  "line": null,
+  "original_line": 77,
+  "side": "RIGHT",
+  "commit_id": "7f3a1c9e000000000000000000000000000000aa",
+  "created_at": "2026-12-10T14:30:00Z",
+  "html_url": "https://github.com/o/r/pull/42#discussion_r9004",
+  "user": {
+   "login": "dana-reviews",
+   "type": "User"
+  },
+  "body": "Why was the dedup CTE removed here?"
+ },
+ {
+  "id": 9005,
+  "pull_request_review_id": null,
+  "in_reply_to_id": 9004,
+  "path": "models/marts/fct_orders.sql",
+  "line": null,
+  "original_line": 77,
+  "side": "RIGHT",
+  "commit_id": "7f3a1c9e000000000000000000000000000000aa",
+  "created_at": "2026-12-10T15:02:00Z",
+  "html_url": "https://github.com/o/r/pull/42#discussion_r9005",
+  "user": {
+   "login": "pr-author",
+   "type": "User"
+  },
+  "body": "Restored it in the latest push."
+ },
+ {
+  "id": 9006,
+  "pull_request_review_id": 503,
+  "in_reply_to_id": null,
+  "path": "models/marts/fct_orders.sql",
+  "line": 18,
+  "original_line": 18,
+  "side": "RIGHT",
+  "commit_id": "7f3a1c9e000000000000000000000000000000aa",
+  "created_at": "2026-12-11T10:00:00Z",
+  "html_url": "https://github.com/o/r/pull/42#discussion_r9006",
+  "user": {
+   "login": "pr-reviewer",
+   "type": "User"
+  },
+  "body": "`Question:` Is `order_id` unique in `stg_orders` after the dedup CTE was removed? `dbt test` reports 1,204 duplicate `order_id` values on the dev build. Share the intended grain or restore the dedup.\n\n<!-- de-code-review run:11111111-1111-4111-8111-111111111111 install:00000000-0000-4000-8000-000000000000 kind:inline -->"
+ }
 ]

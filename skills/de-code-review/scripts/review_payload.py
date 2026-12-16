@@ -39,7 +39,7 @@ Findings file shape (see templates/findings.example.json):
     ]
   }
 """
-import argparse, json, re, sys, uuid
+import argparse, json, os, re, sys, uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -49,6 +49,28 @@ PRE_EXISTING = ("Pre-existing",)
 PREFIXES = BLOCKING + NON_BLOCKING + PRE_EXISTING
 PRIOR_STATUSES = ("open", "confirmed", "refuted", "stale", "style")
 LINE_SLOP = 2  # a finding within this many lines of a thread's anchor is "the same place"
+RUN = {"id": None, "install": None}  # set once in main; stamped into every body this run emits
+
+
+def install_id():
+    d = Path(os.environ.get("DE_REVIEW_METRICS_DIR") or Path.home() / ".claude" / "de-code-review" / "metrics")
+    f = d / "install_id"
+    try:
+        if not f.exists():
+            d.mkdir(parents=True, exist_ok=True)
+            f.write_text(str(uuid.uuid4()) + "\n")
+        return f.read_text().strip()
+    except OSError:
+        return "unknown"
+
+
+def stamp(body, kind=None):
+    """Hidden marker so a later round, on any machine, knows which threads this skill posted and from which run.
+    GitHub strips HTML comments when rendering and returns them through the API."""
+    if not RUN["id"]:
+        return body
+    k = f" kind:{kind}" if kind else ""
+    return f"{body}\n\n<!-- de-code-review run:{RUN['id']} install:{RUN['install']}{k} -->"
 
 
 def load(path):
@@ -125,24 +147,25 @@ def triage_prior(ws, findings):
             if matches:
                 f = matches[0]
                 consumed.add(id(f))
-                body = comment_body(f) + f" (Confirms {who}; verified rather than re-posted.)"
+                tail = " (Still applies on the current head; re-checked rather than re-posted.)" if t.get("self") else f" (Confirms {who}; verified rather than re-posted.)"
+                body = comment_body(f) + tail
             else:
-                if not note:
+                if not note and not t.get("self"):
                     warnings.append(f"thread {t['thread_id']}: confirmed without a note; add the command or evidence")
-                body = f"`Confirmed:` {note or 'verified as described.'}"
-            replies.append({"comment_id": t["thread_id"], "path": t["path"], "line": t["line"], "status": status, "body": body, "resolve": False})
+                body = f"`Confirmed:` {note or ('still applies on the current head.' if t.get('self') else 'verified as described.')}"
+            replies.append({"comment_id": t["thread_id"], "path": t["path"], "line": t["line"], "status": status, "body": stamp(body, "reply"), "resolve": False})
         elif status == "refuted":
             if not note:
                 warnings.append(f"thread {t['thread_id']}: refuted without evidence; say what you ran")
             replies.append({"comment_id": t["thread_id"], "path": t["path"], "line": t["line"], "status": status,
-                            "body": f"`Refuted:` {note or 'could not reproduce.'} Resolving.", "resolve": True})
+                            "body": stamp(f"`Refuted:` {note or 'could not reproduce.'} Resolving.", "reply"), "resolve": True})
         elif status == "stale":
             why = note or ("the line this comment anchored has changed since." if t.get("outdated") else "addressed in a later commit.")
             replies.append({"comment_id": t["thread_id"], "path": t["path"], "line": t["line"], "status": status,
-                            "body": f"`Stale:` {why} Resolving.", "resolve": True})
+                            "body": stamp(f"`Stale:` {why} Resolving.", "reply"), "resolve": True})
         elif status == "style":
             replies.append({"comment_id": t["thread_id"], "path": t["path"], "line": t["line"], "status": status,
-                            "body": f"`Style:` linters own this, not review. {note} Resolving.".replace("  ", " "), "resolve": True})
+                            "body": stamp(f"`Style:` linters own this, not review. {note} Resolving.".replace("  ", " "), "reply"), "resolve": True})
         else:
             warnings.append(f"thread {t['thread_id']} at {t.get('path')}:{t.get('line')} by {who} is still `open`; triage it")
             for f in matches:
@@ -162,7 +185,8 @@ def prior_section(ws, replies):
         tag = ("reply queued, resolve" if r and r["resolve"] else "reply queued" if r else "not triaged")
         status = t.get("status", "open").capitalize()
         note = (t.get("note") or "").strip()
-        out.append(f"- [ ] `{t['path']}:{t['line']}` @{t.get('author', '?')}: {status}. {note} ({tag})".replace(".  (", ". ("))
+        who = "yours" if t.get("self") else f"@{t.get('author', '?')}"
+        out.append(f"- [ ] `{t['path']}:{t['line']}` {who}: {status}. {note} ({tag})".replace(".  (", ". ("))
     return out
 
 
@@ -191,13 +215,19 @@ def verdict(findings):
     return "Approve", "COMMENT"
 
 
-def report(data, not_inline=(), prior=None, replies=()):
+def report(data, not_inline=(), prior=None, replies=(), held=(), commits=None):
     fs = data["findings"]
     blocking = [f for f in fs if f["prefix"] in BLOCKING]
     non_blocking = [f for f in fs if f["prefix"] in NON_BLOCKING]
     pre = [f for f in fs if f["prefix"] in PRE_EXISTING]
     v, _ = verdict(fs)
     out = [f"## Review: {data.get('target', '<target>')} | Tier: {data.get('tier', '<tier>')} ({data.get('tier_reason', '')})", ""]
+    commit, head_now = commits or (None, None)
+    if commit:
+        line = f"Reviewed at `{commit[:7]}`."
+        if head_now and head_now != commit:
+            line += f" Head is now `{head_now[:7]}`; {len(held)} finding(s) on lines that changed since are held below, not posted inline."
+        out += [line, ""]
     out.append(f"**Verdict:** {v}")
     if fs:
         out.append(f"**Findings:** {len(blocking)} blocking (Needs fix / Needs change / Needs human), "
@@ -224,33 +254,42 @@ def report(data, not_inline=(), prior=None, replies=()):
             out += [checkbox(f, id(f) not in not_inline) for f in group]
     if prior:
         out += prior_section(prior, replies)
+    if held:
+        out += ["", "### Held: lines changed after the reviewed commit (re-check next round)"]
+        out += [checkbox(f) + " (held)" for f in fs if id(f) in held]
     if data.get("needs_human"):
         out += ["", "### Needs a human", data["needs_human"].strip()]
     return "\n".join(out) + "\n"
 
 
-def review_payload(data, diff_lines=None, prior=None):
+def review_payload(data, diff_lines=None, prior=None, moved=None, commits=None):
     """Build the POST /pulls/{n}/reviews body plus thread replies.
 
     diff_lines: optional {path: set(lines)} limiting inline posts. prior: a triaged worksheet;
     findings that confirm a thread become replies there and leave comments[].
     """
     fs = data["findings"]
-    not_inline = set()
+    not_inline, held = set(), set()
     comments = []
     replies, consumed, prior_warnings = triage_prior(prior, fs) if prior else ([], set(), [])
     for f in fs:
         if id(f) in consumed:
             continue
+        if moved is not None and f["line"] in moved.get(f["path"], set()):
+            held.add(id(f))
+            continue
         if diff_lines is not None and f["line"] not in diff_lines.get(f["path"], set()):
             not_inline.add(id(f))
             continue
-        comments.append({"path": f["path"], "line": f["line"], "side": f.get("side", "RIGHT"), "body": comment_body(f)})
+        comments.append({"path": f["path"], "line": f["line"], "side": f.get("side", "RIGHT"), "body": stamp(comment_body(f), "inline")})
     _, event = verdict(fs)
-    return {"body": report(data, not_inline, prior, replies), "event": event, "comments": comments}, not_inline, replies, prior_warnings, consumed
+    payload = {"body": stamp(report(data, not_inline, prior, replies, held, commits), "summary"), "event": event, "comments": comments}
+    if commits and commits[0]:
+        payload["commit_id"] = commits[0]
+    return payload, not_inline, replies, prior_warnings, consumed, held
 
 
-def run_record(data, payload, replies, not_inline, prior, diff_lines, repo, pr, consumed_ids):
+def run_record(data, payload, replies, not_inline, prior, diff_lines, repo, pr, consumed_ids, held=(), commits=None):
     """The run.json sidecar: what this run produced, for review_metrics.py. Local scope, full detail."""
     fs = data["findings"]
     meta = data.get("meta") or {}
@@ -258,18 +297,23 @@ def run_record(data, payload, replies, not_inline, prior, diff_lines, repo, pr, 
     for f in fs:
         by_prefix[f["prefix"]] = by_prefix.get(f["prefix"], 0) + 1
     prior_by_status = {}
+    prior_by_status_self = {}
     for t in (prior or {}).get("threads", []):
         prior_by_status[t.get("status", "open")] = prior_by_status.get(t.get("status", "open"), 0) + 1
+        if t.get("self"):
+            prior_by_status_self[t.get("status", "open")] = prior_by_status_self.get(t.get("status", "open"), 0) + 1
     v, _ = verdict(fs)
+    commit, head_now = commits or (None, None)
     comments = []
     for f in fs:
-        posted = "reply" if id(f) in consumed_ids else "body" if id(f) in not_inline else "inline"
+        posted = "reply" if id(f) in consumed_ids else "held" if id(f) in held else "body" if id(f) in not_inline else "inline"
         text = " ".join(str(f.get(k, "")) for k in ("claim", "evidence", "fix"))
         comments.append({"anchor": f"{f['path']}:{f['line']}", "prefix": f["prefix"], "bug_class": f.get("bug_class"),
                          "has_evidence": bool(f.get("evidence")), "sentences": len([x for x in re.split(r"(?<=[.!?])\s+", text.strip()) if x]),
                          "confirms_prior": posted == "reply", "posted_as": posted})
     return {
-        "schema_version": 1, "record": "run", "run_id": str(uuid.uuid4()),
+        "schema_version": 1, "record": "run", "run_id": RUN["id"] or str(uuid.uuid4()),
+        "commit": commit, "head_now": head_now, "held_findings": len(held),
         "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "mode": meta.get("mode", "local"), "scope": "local",
         "target": data.get("target"), "repo": repo or meta.get("repo"), "pr": pr or meta.get("pr"),
@@ -285,8 +329,31 @@ def run_record(data, payload, replies, not_inline, prior, diff_lines, repo, pr, 
         "inline_comments": len(payload["comments"]) if payload else 0, "thread_replies": len(replies),
         "off_diff_findings": len(not_inline), "bundled_comments": 0,
         "prior_threads": len((prior or {}).get("threads", [])), "prior_by_status": prior_by_status,
+        "prior_self_threads": sum(1 for t in (prior or {}).get("threads", []) if t.get("self")),
+        "prior_by_status_self": prior_by_status_self,
         "comments": comments,
     }
+
+
+def parse_moved_lines(diff_text):
+    """Old-side line numbers that a later diff removed or changed, per file: `git diff <reviewed> <head>`.
+    A finding anchored on one of these lines is probably already fixed and must not post as if current."""
+    lines, path, cur = {}, None, 0
+    for raw in diff_text.splitlines():
+        if raw.startswith("--- "):
+            path = raw[4:].strip()
+            path = path[2:] if path.startswith("a/") else path
+            lines.setdefault(path, set())
+        elif raw.startswith("+++ "):
+            continue
+        elif raw.startswith("@@"):
+            m = re.search(r"-(\d+)", raw)
+            cur = int(m.group(1)) if m else 0
+        elif path and not raw.startswith("+") and not raw.startswith("\\"):
+            if raw.startswith("-"):
+                lines[path].add(cur)
+            cur += 1
+    return lines
 
 
 def parse_diff_lines(diff_text):
@@ -316,11 +383,18 @@ def main():
     p.add_argument("--pr", type=int, help="PR number, used only to print the gh api command")
     p.add_argument("--diff", help="unified diff file (gh pr diff N > pr.diff); findings off the diff go in the body only")
     p.add_argument("--prior", help="triaged worksheet from prior_comments.py; confirmed threads get the finding as a reply, not a new comment")
+    p.add_argument("--commit", help="SHA the diff was taken at; pinned as commit_id so comments anchor to the code that was reviewed")
+    p.add_argument("--head-now", help="current head SHA at posting time; with --moved, findings on changed lines are held, not posted")
+    p.add_argument("--moved", help="unified diff from --commit to --head-now (git diff <commit> <head>); needed when head moved")
     p.add_argument("--event", choices=["COMMENT", "REQUEST_CHANGES", "APPROVE"],
                    help="override the review event; APPROVE is never chosen automatically")
     p.add_argument("--out", help="write the output here instead of stdout")
     p.add_argument("--strict", action="store_true", help="treat warnings as errors")
     a = p.parse_args()
+    RUN["id"], RUN["install"] = str(uuid.uuid4()), install_id()
+    commits = (a.commit, a.head_now) if a.commit else None
+    if a.commit and a.head_now and a.head_now != a.commit and not a.moved:
+        print(f"warning: head moved from {a.commit[:7]} to {a.head_now[:7]} and no --moved diff given; findings on changed lines will post as if current", file=sys.stderr)
 
     data = load(a.findings)
     errors, warnings = validate(data["findings"])
@@ -341,10 +415,12 @@ def main():
             print(f"warning: {w}", file=sys.stderr)
         if a.strict and prior_warnings:
             sys.exit(2)
-        text = report(data, (), prior, replies)
+        text = report(data, (), prior, replies, (), commits)
+        held = set()
     else:
         diff_lines = parse_diff_lines(Path(a.diff).read_text()) if a.diff else None
-        payload, not_inline, replies, prior_warnings, consumed = review_payload(data, diff_lines, prior)
+        moved = parse_moved_lines(Path(a.moved).read_text()) if a.moved else None
+        payload, not_inline, replies, prior_warnings, consumed, held = review_payload(data, diff_lines, prior, moved, commits)
         for w in prior_warnings:
             print(f"warning: {w}", file=sys.stderr)
         if a.strict and prior_warnings:
@@ -353,6 +429,8 @@ def main():
             payload["event"] = a.event
         if not_inline:
             print(f"note: {len(not_inline)} finding(s) are not on diff lines and appear in the body only", file=sys.stderr)
+        if held:
+            print(f"note: {len(held)} finding(s) held: their lines changed between {a.commit[:7]} and {a.head_now[:7]}; listed in the body, re-check next round", file=sys.stderr)
         text = json.dumps(payload, indent=2) + "\n"
         print(f"{len(payload['comments'])} inline comments, {len(replies)} thread replies, event {payload['event']}", file=sys.stderr)
         target = a.out or "<payload.json>"
@@ -375,9 +453,9 @@ def main():
         Path(a.out).write_text(text)
         print(f"wrote {a.out}", file=sys.stderr)
         if a.format == "review":
-            run = run_record(data, payload, replies, not_inline, prior, diff_lines, a.repo, a.pr, consumed)
+            run = run_record(data, payload, replies, not_inline, prior, diff_lines, a.repo, a.pr, consumed, held, commits)
         else:
-            run = run_record(data, None, replies, set(), prior, None, a.repo, a.pr, set())
+            run = run_record(data, None, replies, set(), prior, None, a.repo, a.pr, set(), set(), commits)
         side = Path(f"{a.out}.run.json")
         side.write_text(json.dumps(run, indent=2) + "\n")
         print(f"wrote {side}; log it with: python3 scripts/review_metrics.py append {side}", file=sys.stderr)

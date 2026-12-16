@@ -33,6 +33,38 @@ one inline comment per finding. Read `payload.json` before posting; the script n
 - **Sentence and prefix checks** warn when a comment runs past three sentences or uses an
   unknown prefix; `--strict` makes warnings fatal.
 
+## Pin the commit, and re-check head before posting
+
+The author keeps pushing while a review runs. Pass `--commit <sha>` with the SHA the diff
+was taken at, and the review is pinned to it: comments anchor to the code that was
+reviewed, and GitHub marks any that later move as outdated, which is the honest state and
+what the stale status keys off. Right before posting, read head again. If it moved, diff the
+reviewed commit against it and pass both:
+
+```bash
+head=$(gh pr view 42 --json headRefOid --jq .headRefOid)
+git diff $(cat reviewed.sha) $head > moved.diff
+python3 scripts/review_payload.py findings.json --format review --diff pr.diff \
+    --commit $(cat reviewed.sha) --head-now $head --moved moved.diff \
+    --prior prior.json --repo owner/repo --pr 42 --out payload.json
+```
+
+A finding whose anchored line was removed or changed between the two commits is probably
+already fixed: it is held, listed in the body under "Held" with a checkbox, and re-checked
+next round instead of landing as a comment that is outdated on arrival. The body says
+"Reviewed at abc123. Head is now def456; N finding(s) held." With `--head-now` but no
+`--moved` the script warns and posts everything pinned.
+
+## Every body carries a marker
+
+Each inline comment, reply, and the summary body ends with
+`<!-- de-code-review run:<run id> install:<install id> kind:<inline|reply|summary> -->`.
+GitHub hides it; the API returns it. It is how the next round, on this machine or any
+other, tells the skill's own threads from a colleague's, and it links every thread to the
+run in the metrics log, which is the join the later outcome records need. The run id is the
+same one the `run.json` sidecar carries; the install id is the random one
+`review_metrics.py` keeps, tied to nothing.
+
 ## Threads that already exist
 
 With `--prior prior.json` (a triaged worksheet from `prior_comments.py`, see
