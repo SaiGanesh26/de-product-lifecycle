@@ -1,0 +1,100 @@
+{
+  "summary": {
+    "threads": 4,
+    "by_author": {
+      "claude[bot]": 3,
+      "dana-reviews": 1
+    },
+    "bot_threads": 3,
+    "human_threads": 1,
+    "outdated_threads": 1,
+    "paths": [
+      "models/marts/fct_order_items.sql",
+      "models/marts/fct_orders.sql",
+      "models/staging/stg_orders.sql"
+    ],
+    "round": 3,
+    "last_commit_reviewed": "7f3a1c9"
+  },
+  "statuses": [
+    "open",
+    "confirmed",
+    "refuted",
+    "stale",
+    "style"
+  ],
+  "threads": [
+    {
+      "thread_id": 9001,
+      "path": "models/marts/fct_orders.sql",
+      "line": 42,
+      "outdated": false,
+      "side": "RIGHT",
+      "author": "claude[bot]",
+      "bot": true,
+      "review_id": 501,
+      "commit_id": "7f3a1c9",
+      "created_at": "2026-12-10T09:12:00Z",
+      "replies": 0,
+      "last_reply_by": null,
+      "url": "https://github.com/o/r/pull/42#discussion_r9001",
+      "body": "The incremental filter uses a 1 day lookback but the source can arrive late. Consider widening the window.",
+      "status": "confirmed",
+      "note": "Verified: 1,204 rows in stg_orders have updated_at 2 to 3 days behind loaded_at since the 11-14 load. Widen the lookback to 3 days or key it off loaded_at."
+    },
+    {
+      "thread_id": 9002,
+      "path": "models/staging/stg_orders.sql",
+      "line": 12,
+      "outdated": false,
+      "side": "RIGHT",
+      "author": "claude[bot]",
+      "bot": true,
+      "review_id": 501,
+      "commit_id": "7f3a1c9",
+      "created_at": "2026-12-10T09:12:05Z",
+      "replies": 0,
+      "last_reply_by": null,
+      "url": "https://github.com/o/r/pull/42#discussion_r9002",
+      "body": "Nit: prefer lowercase SQL keywords for consistency with the rest of the file.",
+      "status": "style",
+      "note": "sqlfluff owns keyword case in this repo."
+    },
+    {
+      "thread_id": 9003,
+      "path": "models/marts/fct_order_items.sql",
+      "line": 50,
+      "outdated": false,
+      "side": "RIGHT",
+      "author": "claude[bot]",
+      "bot": true,
+      "review_id": 501,
+      "commit_id": "7f3a1c9",
+      "created_at": "2026-12-10T09:12:10Z",
+      "replies": 0,
+      "last_reply_by": null,
+      "url": "https://github.com/o/r/pull/42#discussion_r9003",
+      "body": "This LEFT JOIN to dim_products may fan out rows if product_id is not unique.",
+      "status": "refuted",
+      "note": "`SELECT product_id, COUNT(*) FROM dim_products GROUP BY 1 HAVING COUNT(*) > 1` returns 0 rows, and schema.yml carries a unique test on product_id."
+    },
+    {
+      "thread_id": 9004,
+      "path": "models/marts/fct_orders.sql",
+      "line": 77,
+      "outdated": true,
+      "side": "RIGHT",
+      "author": "dana-reviews",
+      "bot": false,
+      "review_id": 502,
+      "commit_id": "7f3a1c9",
+      "created_at": "2026-12-10T14:30:00Z",
+      "replies": 1,
+      "last_reply_by": "pr-author",
+      "url": "https://github.com/o/r/pull/42#discussion_r9004",
+      "body": "Why was the dedup CTE removed here?",
+      "status": "stale",
+      "note": "The dedup CTE is back at models/marts/fct_orders.sql:18 as of commit 6b5adfc."
+    }
+  ]
+}

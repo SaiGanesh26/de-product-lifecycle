@@ -33,6 +33,16 @@ one inline comment per finding. Read `payload.json` before posting; the script n
 - **Sentence and prefix checks** warn when a comment runs past three sentences or uses an
   unknown prefix; `--strict` makes warnings fatal.
 
+## Threads that already exist
+
+With `--prior prior.json` (a triaged worksheet from `prior_comments.py`, see
+`prior-comments.md`), a finding at a `confirmed` thread's line becomes a reply in that
+thread rather than a new comment, and `refuted`, `stale`, and `style` threads get a reply
+with the evidence. Replies are written one per file beside the payload because the reviews
+endpoint cannot carry them; the script prints the loop that posts them and lists the
+threads to resolve. A finding at an `open` thread's line is a warning: triage the thread,
+do not open a second comment at the same place.
+
 ## Without a PR
 
 For a branch or working tree, `--format report` prints the same checkbox report to paste
