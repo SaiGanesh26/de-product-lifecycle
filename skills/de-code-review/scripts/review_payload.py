@@ -18,6 +18,11 @@ the evidence and are listed to resolve, and the report gains a "Prior comments" 
 with one checkbox per thread. A finding that duplicates a thread not marked confirmed is a
 warning: triage the thread instead of opening a second one.
 
+With --out, a `<out>.run.json` sidecar records what the run produced (tier, verdict, counts
+by prefix, comments posted, prior threads triaged, and anything the findings file carries
+under `meta`: rung_reached, commands_run, duration_s, mode, repo, round, second_reviewer).
+`review_metrics.py append <out>.run.json` logs it locally and refreshes the dashboard.
+
 The script only writes files and prints the exact `gh api` commands. It never posts; the
 reviewer runs the printed commands after reading the payload.
 
@@ -34,7 +39,8 @@ Findings file shape (see templates/findings.example.json):
     ]
   }
 """
-import argparse, json, re, sys
+import argparse, json, re, sys, uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 BLOCKING = ("Needs fix", "Needs change", "Needs human")
@@ -241,7 +247,46 @@ def review_payload(data, diff_lines=None, prior=None):
             continue
         comments.append({"path": f["path"], "line": f["line"], "side": f.get("side", "RIGHT"), "body": comment_body(f)})
     _, event = verdict(fs)
-    return {"body": report(data, not_inline, prior, replies), "event": event, "comments": comments}, not_inline, replies, prior_warnings
+    return {"body": report(data, not_inline, prior, replies), "event": event, "comments": comments}, not_inline, replies, prior_warnings, consumed
+
+
+def run_record(data, payload, replies, not_inline, prior, diff_lines, repo, pr, consumed_ids):
+    """The run.json sidecar: what this run produced, for review_metrics.py. Local scope, full detail."""
+    fs = data["findings"]
+    meta = data.get("meta") or {}
+    by_prefix = {}
+    for f in fs:
+        by_prefix[f["prefix"]] = by_prefix.get(f["prefix"], 0) + 1
+    prior_by_status = {}
+    for t in (prior or {}).get("threads", []):
+        prior_by_status[t.get("status", "open")] = prior_by_status.get(t.get("status", "open"), 0) + 1
+    v, _ = verdict(fs)
+    comments = []
+    for f in fs:
+        posted = "reply" if id(f) in consumed_ids else "body" if id(f) in not_inline else "inline"
+        text = " ".join(str(f.get(k, "")) for k in ("claim", "evidence", "fix"))
+        comments.append({"anchor": f"{f['path']}:{f['line']}", "prefix": f["prefix"], "bug_class": f.get("bug_class"),
+                         "has_evidence": bool(f.get("evidence")), "sentences": len([x for x in re.split(r"(?<=[.!?])\s+", text.strip()) if x]),
+                         "confirms_prior": posted == "reply", "posted_as": posted})
+    return {
+        "schema_version": 1, "record": "run", "run_id": str(uuid.uuid4()),
+        "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "mode": meta.get("mode", "local"), "scope": "local",
+        "target": data.get("target"), "repo": repo or meta.get("repo"), "pr": pr or meta.get("pr"),
+        "round": (prior or {}).get("summary", {}).get("round") or meta.get("round", 1),
+        "tier": data.get("tier"), "tier_reason": data.get("tier_reason"), "verdict": v, "event": payload["event"] if payload else None,
+        "diff_files": len(diff_lines) if diff_lines is not None else meta.get("diff_files"),
+        "diff_lines": sum(len(v_) for v_ in diff_lines.values()) if diff_lines is not None else meta.get("diff_lines"),
+        "rung_reached": meta.get("rung_reached"), "commands_run": meta.get("commands_run", len(data.get("verified", []))),
+        "could_not_verify": len(data.get("unverified", [])), "duration_s": meta.get("duration_s"),
+        "second_reviewer": meta.get("second_reviewer"),
+        "findings_total": len(fs), "findings_by_prefix": by_prefix,
+        "bug_classes": len({f.get("bug_class") for f in fs if f.get("bug_class")}),
+        "inline_comments": len(payload["comments"]) if payload else 0, "thread_replies": len(replies),
+        "off_diff_findings": len(not_inline), "bundled_comments": 0,
+        "prior_threads": len((prior or {}).get("threads", [])), "prior_by_status": prior_by_status,
+        "comments": comments,
+    }
 
 
 def parse_diff_lines(diff_text):
@@ -299,7 +344,7 @@ def main():
         text = report(data, (), prior, replies)
     else:
         diff_lines = parse_diff_lines(Path(a.diff).read_text()) if a.diff else None
-        payload, not_inline, replies, prior_warnings = review_payload(data, diff_lines, prior)
+        payload, not_inline, replies, prior_warnings, consumed = review_payload(data, diff_lines, prior)
         for w in prior_warnings:
             print(f"warning: {w}", file=sys.stderr)
         if a.strict and prior_warnings:
@@ -329,6 +374,13 @@ def main():
     if a.out:
         Path(a.out).write_text(text)
         print(f"wrote {a.out}", file=sys.stderr)
+        if a.format == "review":
+            run = run_record(data, payload, replies, not_inline, prior, diff_lines, a.repo, a.pr, consumed)
+        else:
+            run = run_record(data, None, replies, set(), prior, None, a.repo, a.pr, set())
+        side = Path(f"{a.out}.run.json")
+        side.write_text(json.dumps(run, indent=2) + "\n")
+        print(f"wrote {side}; log it with: python3 scripts/review_metrics.py append {side}", file=sys.stderr)
     else:
         sys.stdout.write(text)
 
