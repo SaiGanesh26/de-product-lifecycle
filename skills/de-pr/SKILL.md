@@ -13,6 +13,16 @@ code reverts in one commit, the rows it wrote do not. A PR that answers all thre
 merges with one reviewer; one that doesn't collects questions for a day. This skill makes
 the template impossible to leave empty.
 
+## Shape of the PR
+
+One self-contained change: a refactor, a logic change, and a backfill are three PRs, and
+the tests land with the logic they cover. About a hundred changed lines reviews well; a
+thousand does not, and a reviewer may ask for a split before reading. The title is one
+imperative sentence saying what the change does; the body says why and what was decided
+that the code does not show. Re-read the description before requesting review: PRs drift
+during review and the description must still describe what merges. (Carried from Google's
+author guide; see `../de-code-review/references/sources.md`.)
+
 ## Steps
 
 1. **Collect proof before writing a word.** Proof is a file: the de-verify evidence block,

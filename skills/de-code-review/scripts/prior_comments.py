@@ -27,7 +27,7 @@ STATUSES = ("open", "confirmed", "refuted", "stale", "style")
 # review_payload.py appends this to every body it emits; GitHub hides it, the API returns it.
 MARKER_RE = re.compile(r"\s*<!--\s*de-code-review run:(\S+) install:(\S+)(?: kind:(\S+))?\s*-->\s*")
 # Fallback for threads posted before the marker existed: the skill's own comment shape.
-PREFIX_RE = re.compile(r"^`(Needs fix|Needs change|Needs human|Question|Suggestion|Nit|Pre-existing|Confirmed|Refuted|Stale|Style):`")
+PREFIX_RE = re.compile(r"^`(Needs fix|Needs change|Needs human|Question|Suggestion|Nit|FYI|Pre-existing|Confirmed|Refuted|Stale|Style):`")
 
 
 def my_install_id():

@@ -1,6 +1,9 @@
 ## What and why
 
-<!-- One paragraph. Link the ticket. State the goal beyond the ticket if it differs. -->
+<!-- Title: one imperative sentence saying what the change does ("Widen the orders lookback
+     to 3 days"), not "Fixing lookback". Body: one paragraph on why. Link the ticket. State
+     the goal beyond the ticket if it differs. One self-contained change per PR: refactors,
+     logic, and backfills travel separately; tests land with the logic they cover. -->
 
 ## Testing
 

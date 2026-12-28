@@ -24,6 +24,7 @@ Every finding opens with a two-word prefix so the author knows at a glance wheth
 | `Question:` | until answered | You could not verify and the answer decides the verdict. Say what you ran and what you still need. |
 | `Suggestion:` | no | A better way the author may take or leave. |
 | `Nit:` | no | Trivial. One line, a handful per review at most. |
+| `FYI:` | no | Not for this PR: something the author may want to know for next time (a newer dbt strategy, a pattern elsewhere in the repo). Never a request. |
 | `Pre-existing:` | no, file a follow-up | A bug this diff did not introduce. Roughly 59% of what an unconstrained reviewer flags is pre-existing, so expect to use this. Never phrase it as the author's fault. |
 
 Only the first three turn the verdict into "Request changes".
@@ -84,6 +85,10 @@ exactly this from a findings file (shape in `assets/findings.example.json`).
 - [ ] `path:line` `Question:` ...
 - [ ] `path:line` `Suggestion:` ...
 - [ ] `path:line` `Nit:` ...
+- [ ] `path:line` `FYI:` ...
+
+### Done well
+- <what, and why it matters> (optional; one or two lines, never padding)
 
 ### Pre-existing (follow-up, not this PR)
 - [ ] `path:line` `Pre-existing:` ...
@@ -96,7 +101,9 @@ exactly this from a findings file (shape in `assets/findings.example.json`).
 ```
 
 Always include the finding count and, when clean, an explicit "No issues found." A review
-with no summary line reads as unfinished.
+with no summary line reads as unfinished. When a `Question:` is answered only in the
+thread, the resolution is to ask for that answer to land in the code (a clearer CTE, a
+description, a comment giving the reason), as `standard.md` explains.
 
 ## Eval
 

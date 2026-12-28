@@ -75,3 +75,36 @@ Depth, Range. The parts that shaped this skill:
 - **Unreasonable goals framed as reasonable.** Specific hard goals outperform "do your
   best" (Locke and Latham). The skill's standard is "every Important finding has a
   command behind it", not "be thorough".
+
+## Google's code review guidelines, "eng-practices" (read 2026-12-28)
+
+https://google.github.io/eng-practices/review/ , source repository
+https://github.com/google/eng-practices (CC BY 3.0; the summary in `standard.md` is a
+derivative and keeps this attribution). Pages used: the standard of code review, what to
+look for, navigating a CL, speed, how to write comments, handling pushback; and from the
+author's guide: small CLs, CL descriptions, handling reviewer comments.
+
+Ideas carried into the skill:
+
+- The senior principle: favor approving once the change definitely improves overall code
+  health, even if imperfect; never approve what worsens it. Became `standard.md` and the
+  verdict table, including the three conditions for approving with comments.
+- Technical facts and data overrule opinions; style guide is the authority on style;
+  design is almost never taste; if the author shows two approaches are equally valid, take
+  the author's; otherwise consistency. Became the tie-breaker order.
+- The look-for list: design, functionality, complexity (over-engineering), tests that would
+  actually fail, naming, comments explain why, style, consistency, documentation, every
+  line, context, good things. Mapped to data code item by item.
+- Navigate: description first, main part first, send design comments immediately, tests
+  first. Became "Order of work".
+- Speed: LGTM with comments; ask to split large changes; always unblock the developer.
+- Comments: be kind, explain why, balance direction with pointing out; label severity
+  (Nit, Optional, FYI); explanations only in the review tool do not help future readers.
+  Added the `FYI:` prefix and the "explanations belong in the code" rule.
+- Pushback: consider the author may be right; "clean it up later" rarely happens, so new
+  complexity is fixed now and exposed problems get a ticket; most strictness complaints
+  are solved by speed.
+- Author side: one self-contained change, tests in the same change, refactors separate,
+  about 100 lines is reasonable and 1,000 is too large; the first line of a description is
+  an imperative sentence saying what the change does, the body says why. Carried into the
+  PR template and `de-pr`.

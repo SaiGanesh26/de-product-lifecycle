@@ -85,4 +85,4 @@ WHERE record = 'comment' GROUP BY 1 ORDER BY 2 DESC;
 
 ## Eval
 
-Eval: `scripts/selfcheck.py` (one run line and five comment lines after a double append, bundled 0, dashboard renders).
+Eval: `scripts/selfcheck.py` (one run line and one comment line per finding after a double append, bundled 0, dashboard renders).

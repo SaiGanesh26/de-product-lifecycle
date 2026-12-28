@@ -25,7 +25,10 @@ loaded into every review. Edit the bracketed parts, then delete this paragraph.
 ## Reporting rules
 
 - Every finding anchors to `path:line`. No guessed filenames.
-- Prefix each finding: `Needs fix:`, `Needs change:`, `Needs human:` (blocking); `Question:`, `Suggestion:`, `Nit:`, `Pre-existing:` (non-blocking). Three sentences max: claim, evidence, fix.
+- Prefix each finding: `Needs fix:`, `Needs change:`, `Needs human:` (blocking); `Question:`, `Suggestion:`, `Nit:`, `FYI:`, `Pre-existing:` (non-blocking). Three sentences max: claim, evidence, fix.
+- Approve once the change definitely improves the system, even if imperfect; approve with
+  fixes when what remains is minor or optional, and say so. Facts beat opinions; this file
+  and the linter config beat taste; otherwise match the surrounding code.
 - Give a concrete failure scenario and a way to verify it.
 - One inline comment per instance at its own line. Never bundle "same change in X, Y, Z"
   into one comment; name the bug class once in the summary instead.

@@ -128,7 +128,7 @@
   var ALL = (raw.runs || []).slice().sort(function (a, b) { return a.ts < b.ts ? -1 : 1; });
   var state = { range: 30, mode: "" };
   var SVGNS = "http://www.w3.org/2000/svg";
-  var PREFIX_ORDER = ["Needs fix", "Needs change", "Needs human", "Question", "Suggestion", "Nit", "Pre-existing"];
+  var PREFIX_ORDER = ["Needs fix", "Needs change", "Needs human", "Question", "Suggestion", "Nit", "FYI", "Pre-existing"];
   var BLOCKING = { "Needs fix": 1, "Needs change": 1, "Needs human": 1 };
   var RUNGS = ["0 none", "1 parse/compile", "2 static checks", "3 tests", "4 dry run", "5 real data", "6 end to end"];
   var TIERS = ["Low", "Medium", "High"];
