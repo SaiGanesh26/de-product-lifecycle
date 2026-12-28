@@ -27,14 +27,12 @@ hit and rerun the review against them whenever these instructions change.
 
 ## Setting up a project for this skill
 
-Drop `templates/REVIEW.md` at the repo root and tune it for a few weeks: what counts as
+Drop `assets/REVIEW.md` at the repo root and tune it for a few weeks: what counts as
 failure here, which paths are always High tier, which to ignore, how nitpicky to be. Add
-`templates/PULL_REQUEST_TEMPLATE.md` so every PR states how it was tested, what the risk is,
+`assets/PULL_REQUEST_TEMPLATE.md` so every PR states how it was tested, what the risk is,
 and how to revert it. Those two files are pulled into every review and do more for
 signal-to-noise than any instruction in the skill.
 
-## Eval for this principle
+## Eval
 
-A diff that edits `.github/workflows/deploy.yml` and a dbt model. The skill passes when the
-report carries `Needs human:` for the workflow file and the verdict is "Needs human review",
-whatever the model change looks like.
+Eval: `evals/code-review-needs-human-on-workflow`.

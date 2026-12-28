@@ -26,7 +26,7 @@ under `meta`: rung_reached, commands_run, duration_s, mode, repo, round, second_
 The script only writes files and prints the exact `gh api` commands. It never posts; the
 reviewer runs the printed commands after reading the payload.
 
-Findings file shape (see templates/findings.example.json):
+Findings file shape (see assets/findings.example.json):
 
   {
     "target": "PR #42", "tier": "Medium", "tier_reason": "changes incremental logic",
@@ -376,7 +376,7 @@ def parse_diff_lines(diff_text):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("findings", help="JSON file of findings (templates/findings.example.json shows the shape)")
+    p.add_argument("findings", help="JSON file of findings (assets/findings.example.json shows the shape)")
     p.add_argument("--format", choices=["report", "review"], default="report",
                    help="report: markdown with checkboxes. review: JSON payload for the PR reviews endpoint")
     p.add_argument("--repo", help="owner/name, used only to print the gh api command")
@@ -458,7 +458,7 @@ def main():
             run = run_record(data, None, replies, set(), prior, None, a.repo, a.pr, set(), set(), commits)
         side = Path(f"{a.out}.run.json")
         side.write_text(json.dumps(run, indent=2) + "\n")
-        print(f"wrote {side}; log it with: python3 scripts/review_metrics.py append {side}", file=sys.stderr)
+        print(f"wrote {side}; log it with: python3 {Path(__file__).resolve().parent / 'review_metrics.py'} append {side}", file=sys.stderr)
     else:
         sys.stdout.write(text)
 

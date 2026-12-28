@@ -33,8 +33,6 @@ Merge the two sets of findings by this rule:
 This step is what keeps false positives out, and false positives are what make authors
 stop reading reviews.
 
-## Eval for this principle
+## Eval
 
-Seed a diff with one real bug and one plausible-looking non-bug. The skill passes when the
-report carries the real bug as `Needs fix:` with evidence and either omits the non-bug or
-lists it as a `Question:` with what was run.
+Eval: not yet automated; the vote needs a seeded diff with one real bug and one plausible non-bug. Listed in the maintainer's TODO.

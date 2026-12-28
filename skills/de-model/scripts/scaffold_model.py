@@ -16,7 +16,7 @@ from pathlib import Path
 from string import Template
 
 HERE = Path(__file__).resolve().parent
-TEMPLATES = HERE.parent / "templates"
+TEMPLATES = HERE.parent / "assets"
 
 
 def csv(value):

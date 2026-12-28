@@ -83,9 +83,6 @@ FROM read_json_auto('~/.claude/de-code-review/metrics/*.jsonl')
 WHERE record = 'comment' GROUP BY 1 ORDER BY 2 DESC;
 ```
 
-## Eval for this principle
+## Eval
 
-Run the payload script on `templates/findings.example.json` with `--out`, append the
-sidecar twice, and render. The log must hold exactly one run line and five comment lines,
-the report must show `Bundled comments (must be 0) | 0`, and the page must open with no
-console errors and a tooltip on the first bar.
+Eval: `scripts/selfcheck.py` (one run line and five comment lines after a double append, bundled 0, dashboard renders).

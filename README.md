@@ -115,12 +115,22 @@ Then `apply` to switch to the daily set, `library` to get all of ECC back for a 
 `add <name> --pin` to keep one more. ECC skills that are not loaded still appear in the
 router's options, with the command to load them.
 
+## Evals
+
+`evals/` holds cases for `claude plugin eval` (one directory per case: `prompt.md` plus
+`graders/*.md`). Five cover `de-code-review`: it fires on a plain "look over this", reports a
+real bug as a prefixed checkbox and nothing about style, posts one finding per instance,
+forces `Needs human` on a CI workflow change, labels an untouched-line bug `Pre-existing`,
+and stays quiet on an unrelated question. Runs cost model calls, so start with
+`claude plugin eval . --runs 1 --max-cost-usd 2 --no-publish`; see [`evals/README.md`](evals/README.md).
+Deterministic checks on the review scripts run free: `python3 skills/de-code-review/scripts/selfcheck.py`.
+
 ## Roadmap
 
-All fallbacks declared in `lifecycle.json` are built. Next: evals under `skills/*/evals/` so
-each skill is scored against a real diff, model, or incident; a `de-contract` skill for data
-contracts and freshness SLAs; and promoting any skill ECC lacks upstream once it has earned
-its keep here.
+All fallbacks declared in `lifecycle.json` are built and `de-code-review` has evals. Next:
+evals for the other stage skills; a `de-contract` skill for data contracts and freshness
+SLAs; metrics phases 2 and 3 from [`docs/adr/001-review-metrics.md`](docs/adr/001-review-metrics.md);
+and promoting any skill ECC lacks upstream once it has earned its keep here.
 
 ## Contributing
 
@@ -140,7 +150,8 @@ here, and each kind joins the lifecycle the same way: declare the capability it 
 └── marketplace.json  # lets `/plugin install` find it from the GitHub repo
 lifecycle.json        # capability contract: stage, keywords, known providers, fallback
 agents/<name>.md      # decision flows with their own context window; preload skills via `skills:`
-skills/<name>/        # instructions + scripts/ templates/ references/ evals/
+skills/<name>/        # SKILL.md + scripts/ (run) references/ (read when needed) assets/ (templates, fixtures)
+evals/<case>/         # claude plugin eval cases: prompt.md + graders/*.md
 hooks/hooks.json      # lifecycle hooks (SessionStart/End, Pre/PostToolUse, Stop); fast, silent, opt-in
 commands/<name>.md    # slash-command entry points when a flow needs explicit invocation
 workflows/<name>.js   # multi-agent loops (plan -> build -> verify -> review) for the Workflow tool

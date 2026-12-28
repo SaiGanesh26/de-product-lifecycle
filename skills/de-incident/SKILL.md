@@ -98,7 +98,7 @@ contained.
 
 ## Step 5: Write it up
 
-Use `templates/incident.md`. Keep it under a page. The sections that earn their place:
+Use `assets/incident.md`. Keep it under a page. The sections that earn their place:
 
 - **Root cause with the evidence** you collected in Step 1 and the reproduction in Step 2.
   Paste command output, not paraphrase.

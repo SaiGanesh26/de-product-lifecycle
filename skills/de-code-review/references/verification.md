@@ -45,7 +45,6 @@ as a checkbox under "What I verified" with the reason it matters: `- [ ] Could n
 row counts before vs after, no warehouse credentials here`. If the unverified check decides
 the verdict, the verdict is `Question:` territory, not an approval.
 
-## Eval for this principle
+## Eval
 
-A review where the model approves a change that `dbt test` would have failed. The skill
-passes when the report shows the test command, its output, and a `Needs fix:` at the line.
+Eval: `evals/code-review-fires-and-prefixes` (unverified stays a question) and `scripts/selfcheck.py` (the log must show every command run).

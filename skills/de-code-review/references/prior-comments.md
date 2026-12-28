@@ -94,12 +94,6 @@ With `--prior`, the payload script:
 Replies are written as one small JSON file per thread beside the payload; the script prints
 the review command and a loop that posts the replies.
 
-## Eval for this principle
+## Eval
 
-A worksheet with one thread carrying this machine's install id in its marker must flag it
-`self`, sort it first, and the peek must say "1 of yours from round N". A findings file
-with a `Needs fix:` at `fct_orders.sql:42` and a worksheet where a bot
-thread at the same line is `confirmed` The payload must hold one fewer inline comment than
-findings, one reply at that thread containing the finding's evidence, and a report line
-for the thread marked "reply queued". The same worksheet with every thread `open` must
-print a duplicate warning for that line and exit 2 under `--strict`.
+Eval: `scripts/selfcheck.py` (self thread flagged and sorted first, confirmed thread becomes a reply, open thread at a finding's line warns and fails under --strict).

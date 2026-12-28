@@ -11,7 +11,13 @@ end every step in something runnable.
 - `lifecycle.json`: the capability contract (stage, keywords, known providers, fallback).
   Add a capability when a new stage flow appears; a fallback that is not built yet carries
   `"planned": true` and the resolver reports it honestly.
-- `skills/<name>/SKILL.md` plus optional `scripts/`, `templates/`, `references/`.
+- `skills/<name>/SKILL.md` plus optional `scripts/` (code Claude runs), `references/` (docs
+  Claude reads when a step needs them), `assets/` (templates and fixtures used in output).
+  Point at them with `${CLAUDE_SKILL_DIR}/...` in the body and list the scripts in
+  `allowed-tools` the same way, so they run without a permission prompt from any directory.
+- `evals/<case>/prompt.md` plus `graders/*.md`: cases for `claude plugin eval`. Add one when a
+  skill's behaviour changes in a way a grader can see. Runs cost model calls; deterministic
+  script checks go in the skill's `scripts/selfcheck.py` instead.
 - `agents/<name>.md`: decision flows with their own context; preload skills via `skills:`.
 - `hooks/hooks.json`: plugin hooks. Keep them fast, silent, and opt-in.
 - `docs/adr/`: architecture decision records for choices the code does not explain. Amend
@@ -41,7 +47,9 @@ end every step in something runnable.
    usage lines if they moved. A PR that adds or changes a skill without touching the README
    is incomplete.
 3. Test every script you touched (`--help` under `python3 -I` plus one real run on synthetic
-   data) and run `claude plugin validate .` before committing.
+   data), run the skill's `scripts/selfcheck.py` if it has one, and run
+   `claude plugin validate .` before committing. Run `claude plugin eval .` when a skill's
+   behaviour changed and you are willing to spend the model calls.
 4. Commit with a conventional message (`feat: ...`, `fix: ...`, `chore: ...`), push the
    branch, and open a PR against `main` with `gh pr create`. Do not merge; the owner merges.
    The PR body carries what was tested and how to revert, same standard this plugin asks of
