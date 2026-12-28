@@ -52,6 +52,13 @@ def main():
         check("every inline body carries the marker", all("<!-- de-code-review run:" in c["body"] for c in d["comments"]))
         check("summary body carries the marker", "kind:summary -->" in d["body"])
         check("no commit_id without --commit", "commit_id" not in d)
+        check("verdict_note appended to the Verdict line", "**Verdict:** Request changes. Two blocking items" in d["body"])
+        gs = t / "good_str.json"
+        gs.write_text(json.dumps({"target": "x", "tier": "Low", "tier_reason": "t", "good": "Clean grain.", "verdict": "Approve",
+                                  "verdict_note": "Nothing left for the author.", "findings": []}))
+        r = run([payload_py, gs], env)
+        check("good given as a string becomes one bullet", r.stdout.count("- Clean grain.") == 1 and "- C\n" not in r.stdout)
+        check("verdict override with no findings", "**Verdict:** Approve. Nothing left" in r.stdout)
 
         # 2. bundled body refused
         bad = t / "bad.json"

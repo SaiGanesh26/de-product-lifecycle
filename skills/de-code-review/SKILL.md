@@ -117,7 +117,7 @@ stale, or style, as `${CLAUDE_SKILL_DIR}/references/prior-comments.md` lays out.
 Open `${CLAUDE_SKILL_DIR}/references/reporting.md` for the prefixes, the comment
 form, and the checkbox report template, and `${CLAUDE_SKILL_DIR}/references/standard.md`
 for the verdict: approve with fixes when nothing blocks and the rest is minor or optional,
-saying which; name one thing done well, with why, when there is one. Write the findings to a JSON file, one object per
+saying which in `verdict_note`; name one thing done well, with why, in `good`. Write the findings to a JSON file, one object per
 finding, in the shape of `${CLAUDE_SKILL_DIR}/assets/findings.example.json`.
 Then `${CLAUDE_SKILL_DIR}/scripts/review_payload.py` builds the report and, for a
 PR, the GitHub review payload with one inline comment per finding; with `--prior` it

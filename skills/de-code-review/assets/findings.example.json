@@ -69,5 +69,6 @@
   ],
   "good": [
     "The dedup CTE is back with a `unique` test on `order_id`, so the grain is now enforced where it is defined."
-  ]
+  ],
+  "verdict_note": "Two blocking items; the Question decides nothing on its own and the Nit needs no re-review."
 }

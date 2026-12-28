@@ -33,11 +33,20 @@ Findings file shape (see assets/findings.example.json):
     "verified": ["dbt compile --select state:modified+ -> 3 models ok"],
     "unverified": ["could not run dbt test: no warehouse creds in this sandbox"],
     "needs_human": "",
+    "verdict_note": "Approve with fixes: the two remaining items are minor and need no re-review.",
+    "verdict": "",            # optional override: Approve | Approve with fixes | Request changes | Needs human review
+    "good": ["one or two things done well, with why"],
+    "meta": {"mode": "local", "rung_reached": 3, "second_reviewer": "none"},
     "findings": [
       {"path": "models/marts/fct_orders.sql", "line": 42, "prefix": "Needs fix",
        "claim": "...", "evidence": "...", "fix": "...", "side": "RIGHT"}
     ]
   }
+
+  Prefixes: Needs fix, Needs change, Needs human (blocking); Question, Suggestion, Nit, FYI,
+  Pre-existing (non-blocking). `verdict_note` is appended to the Verdict line; use it to say
+  which Approve-with-fixes condition applies, or to ask for a split of an oversized PR with
+  `"verdict": "Request changes"` and no inline findings.
 """
 import argparse, json, os, re, sys, uuid
 from datetime import datetime, timezone
@@ -48,6 +57,8 @@ NON_BLOCKING = ("Question", "Suggestion", "Nit", "FYI")
 PRE_EXISTING = ("Pre-existing",)
 PREFIXES = BLOCKING + NON_BLOCKING + PRE_EXISTING
 PRIOR_STATUSES = ("open", "confirmed", "refuted", "stale", "style")
+VERDICTS = {"Approve": "COMMENT", "Approve with fixes": "COMMENT", "Request changes": "REQUEST_CHANGES",
+            "Needs human review": "REQUEST_CHANGES"}
 LINE_SLOP = 2  # a finding within this many lines of a thread's anchor is "the same place"
 RUN = {"id": None, "install": None}  # set once in main; stamped into every body this run emits
 
@@ -80,6 +91,22 @@ def load(path):
         sys.exit(f"error: cannot read findings file {path}: {e}")
     if not isinstance(data, dict) or not isinstance(data.get("findings"), list):
         sys.exit("error: findings file must be an object with a `findings` list")
+    good = data.get("good")
+    if isinstance(good, str):
+        good = [good]
+    elif good is None:
+        good = []
+    elif not isinstance(good, list):
+        sys.exit("error: `good` must be a list of strings")
+    kept = [g.strip() for g in good if isinstance(g, str) and g.strip()]
+    if len(kept) != len(good):
+        print(f"warning: `good` had {len(good) - len(kept)} entry(ies) that are not non-empty strings; dropped", file=sys.stderr)
+    data["good"] = kept
+    v = data.get("verdict")
+    if v and v not in VERDICTS:
+        sys.exit(f"error: `verdict` must be one of {', '.join(VERDICTS)}")
+    if data.get("verdict_note") is not None and not isinstance(data["verdict_note"], str):
+        sys.exit("error: `verdict_note` must be a string")
     return data
 
 
@@ -205,7 +232,10 @@ def checkbox(f, inline_ok=True):
     return f"- [ ] {anchor} {comment_body(f)}{note}"
 
 
-def verdict(findings):
+def verdict(findings, data=None):
+    """Derived from prefixes unless the findings file sets `verdict` (an oversized PR asked to split has no findings)."""
+    if data and data.get("verdict"):
+        return data["verdict"], VERDICTS[data["verdict"]]
     if any(f["prefix"] == "Needs human" for f in findings):
         return "Needs human review", "REQUEST_CHANGES"
     if any(f["prefix"] in BLOCKING for f in findings):
@@ -220,7 +250,7 @@ def report(data, not_inline=(), prior=None, replies=(), held=(), commits=None):
     blocking = [f for f in fs if f["prefix"] in BLOCKING]
     non_blocking = [f for f in fs if f["prefix"] in NON_BLOCKING]
     pre = [f for f in fs if f["prefix"] in PRE_EXISTING]
-    v, _ = verdict(fs)
+    v, _ = verdict(fs, data)
     out = [f"## Review: {data.get('target', '<target>')} | Tier: {data.get('tier', '<tier>')} ({data.get('tier_reason', '')})", ""]
     commit, head_now = commits or (None, None)
     if commit:
@@ -228,7 +258,8 @@ def report(data, not_inline=(), prior=None, replies=(), held=(), commits=None):
         if head_now and head_now != commit:
             line += f" Head is now `{head_now[:7]}`; {len(held)} finding(s) on lines that changed since are held below, not posted inline."
         out += [line, ""]
-    out.append(f"**Verdict:** {v}")
+    note = (data.get("verdict_note") or "").strip()
+    out.append(f"**Verdict:** {v}" + (f". {note}" if note else ""))
     if fs:
         out.append(f"**Findings:** {len(blocking)} blocking (Needs fix / Needs change / Needs human), "
                    f"{len(non_blocking)} non-blocking, {len(pre)} pre-existing. "
@@ -285,7 +316,7 @@ def review_payload(data, diff_lines=None, prior=None, moved=None, commits=None):
             not_inline.add(id(f))
             continue
         comments.append({"path": f["path"], "line": f["line"], "side": f.get("side", "RIGHT"), "body": stamp(comment_body(f), "inline")})
-    _, event = verdict(fs)
+    _, event = verdict(fs, data)
     payload = {"body": stamp(report(data, not_inline, prior, replies, held, commits), "summary"), "event": event, "comments": comments}
     if commits and commits[0]:
         payload["commit_id"] = commits[0]
@@ -305,7 +336,7 @@ def run_record(data, payload, replies, not_inline, prior, diff_lines, repo, pr, 
         prior_by_status[t.get("status", "open")] = prior_by_status.get(t.get("status", "open"), 0) + 1
         if t.get("self"):
             prior_by_status_self[t.get("status", "open")] = prior_by_status_self.get(t.get("status", "open"), 0) + 1
-    v, _ = verdict(fs)
+    v, _ = verdict(fs, data)
     commit, head_now = commits or (None, None)
     comments = []
     for f in fs:

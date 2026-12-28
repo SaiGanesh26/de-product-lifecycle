@@ -6,7 +6,7 @@ max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
-Review this. Context: last week fct_orders double-counted orders because stg_orders had duplicate order_id rows after a loader retry. This PR dedupes at staging and adds the test. Our marts use `order_date` everywhere.
+Review this. Context: last week fct_orders double-counted orders because stg_orders had duplicate order_id rows after a loader retry. The loader is the vendor's and retries by design; we cannot change it, so staging is the right place to enforce one row per order. `_loaded_at` is the vendor's per-file timestamp and is unique per order copy. This PR dedupes at staging and adds the test. Our marts use `order_date` everywhere.
 
 ```diff
 --- a/models/staging/stg_orders.sql
