@@ -9,7 +9,7 @@ import argparse, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_TEMPLATE = HERE.parent.parent / "de-code-review" / "templates" / "PULL_REQUEST_TEMPLATE.md"
+DEFAULT_TEMPLATE = HERE.parent.parent / "de-code-review" / "assets" / "PULL_REQUEST_TEMPLATE.md"
 
 
 def read(p):

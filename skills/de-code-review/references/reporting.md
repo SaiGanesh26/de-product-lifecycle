@@ -60,7 +60,7 @@ Good: "`Nit:` `order_dt` is `order_date` everywhere else in `marts/`."
 Every finding is a `- [ ]` checkbox so the author ticks what is resolved and anyone skimming
 sees what still needs attention. Blocking items come first. GitHub renders the checkboxes
 live in a review body. `scripts/review_payload.py findings.json --format report` prints
-exactly this from a findings file (shape in `templates/findings.example.json`).
+exactly this from a findings file (shape in `assets/findings.example.json`).
 
 ```
 ## Review: <PR / branch / path> | Tier: <Low|Medium|High> (<one-line reason>)
@@ -98,8 +98,6 @@ exactly this from a findings file (shape in `templates/findings.example.json`).
 Always include the finding count and, when clean, an explicit "No issues found." A review
 with no summary line reads as unfinished.
 
-## Eval for this principle
+## Eval
 
-Feed the skill a diff with a style issue, a pre-existing bug, and a new bug. It passes when
-the style issue is absent, the pre-existing bug carries `Pre-existing:`, the new bug is
-`Needs fix:` with evidence, and every item is a checkbox anchored to `path:line`.
+Eval: `evals/code-review-fires-and-prefixes` (prefixed checkbox, no style findings) and `evals/code-review-pre-existing-labelled`.

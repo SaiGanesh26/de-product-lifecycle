@@ -8,7 +8,7 @@ the summary carries only the verdict, counts, checkboxes, and bug classes.
 ## The flow
 
 Write the findings to a JSON file, one object per finding (shape in
-`templates/findings.example.json`), then let `scripts/review_payload.py` build both outputs
+`assets/findings.example.json`), then let `scripts/review_payload.py` build both outputs
 from it so the report and the inline comments cannot disagree:
 
 ```bash
@@ -80,8 +80,6 @@ do not open a second comment at the same place.
 For a branch or working tree, `--format report` prints the same checkbox report to paste
 into the conversation or a PR description later.
 
-## Eval for this principle
+## Eval
 
-A findings file with two instances of one bug class. The payload must hold two
-`comments[]` entries at two different lines and one body that names the class once with
-"2 instances". A findings file with "same in b.sql:9" inside a comment must exit 2.
+Eval: `evals/code-review-one-comment-per-instance` for the model's output; `scripts/selfcheck.py` for the script (two instances give two comments, a bundled body exits 2).

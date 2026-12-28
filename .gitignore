@@ -3,3 +3,8 @@
 __pycache__/
 .idea/
 .vscode/
+# local working notes, never shipped
+.claude/TODO.md
+.claude/decisions.md
+# plugin eval runs
+evals/results/

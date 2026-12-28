@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-TEMPLATE = HERE.parent / "templates" / "dashboard.html"
+TEMPLATE = HERE.parent / "assets" / "dashboard.html"
 BLOCKING = ("Needs fix", "Needs change", "Needs human")
 RUN_KEYS = ("schema_version", "record", "run_id", "ts", "install_id", "plugin_version", "mode", "scope", "target",
             "repo", "pr", "round", "tier", "tier_reason", "verdict", "event", "diff_files", "diff_lines",
