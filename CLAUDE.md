@@ -56,6 +56,8 @@ end every step in something runnable.
    data PRs.
 5. The installed plugin updates from `main`, so a change is live only after merge and
    `claude plugin update de-product-lifecycle`. Say this in the PR when it matters.
+   Merging a version bump also creates the tag `v<version>` through
+   `.github/workflows/tags.yml`; never move or reuse a tag.
 
 ## Local testing of the plugin
 

@@ -125,6 +125,21 @@ and stays quiet on an unrelated question. Runs cost model calls, so start with
 `claude plugin eval . --runs 1 --max-cost-usd 2 --no-publish`; see [`evals/README.md`](evals/README.md).
 Deterministic checks on the review scripts run free: `python3 skills/de-code-review/scripts/selfcheck.py`.
 
+## Releases and tags
+
+Every version that lands on `main` gets an annotated tag `v<version>` at its merge commit,
+created by [`.github/workflows/tags.yml`](.github/workflows/tags.yml) when `plugin.json`
+changes. Install a specific version with `claude plugin install de-product-lifecycle@de-product-lifecycle --version <version>`
+where supported, or check out the tag.
+
+Past versions: run the workflow by hand with `backfill` ticked (and `dry_run` off) once, and
+it tags the first `main` commit of every version that has no tag, dated as that commit.
+
+Retention: the newest five tags are always kept. Any tag beyond those five is deleted by a
+weekly job once the commit it points at is more than thirty days old. Run the workflow by
+hand (dry run is the default) to see what the next prune would remove. Change `KEEP` and
+`MAX_AGE_DAYS` at the top of the workflow to alter the rule.
+
 ## Roadmap
 
 All fallbacks declared in `lifecycle.json` are built and `de-code-review` has evals. Next:
