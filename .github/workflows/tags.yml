@@ -1,0 +1,128 @@
+name: Release tags
+
+# Three jobs. tag-release: when a push to main changes the plugin version, create an
+# annotated tag v<version> at that commit (one tag per shipped version, never moved).
+# backfill-tags (manual, opt in): walk main's first-parent history and tag the first commit
+# of every version that has no tag yet, dated as that commit. prune-tags: keep the newest
+# KEEP tags by the tagged commit's date; delete any tag beyond that which is older than
+# MAX_AGE_DAYS. Weekly, and on demand with a dry run by default.
+
+on:
+  push:
+    branches: [main]
+    paths: [".claude-plugin/plugin.json"]
+  schedule:
+    - cron: "41 3 * * 1"   # Mondays 03:41 UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print what prune or backfill would do without doing it"
+        type: boolean
+        default: true
+      backfill:
+        description: "Also tag every past version on main that has no tag yet"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  KEEP: "5"            # newest tags always kept, whatever their age
+  MAX_AGE_DAYS: "30"   # a tag beyond the newest KEEP is deleted only once older than this
+
+jobs:
+  tag-release:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag the version in plugin.json if it is not tagged yet
+        run: |
+          set -euo pipefail
+          version="$(python3 -c 'import json;print(json.load(open(".claude-plugin/plugin.json"))["version"])')"
+          tag="v${version}"
+          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+            echo "${tag} already exists at $(git rev-parse --short "${tag}^{commit}"); nothing to do"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${tag}" "${GITHUB_SHA}" -m "de-product-lifecycle ${version}" -m "$(git log -1 --format=%s "${GITHUB_SHA}")"
+          git push origin "refs/tags/${tag}"
+          echo "created ${tag} at ${GITHUB_SHA::7}"
+
+  backfill-tags:
+    if: github.event_name == 'workflow_dispatch' && inputs.backfill
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag the first main commit of every untagged version, dated as that commit
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force --quiet
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          seen=""
+          for c in $(git log --first-parent --reverse --format=%H origin/main); do
+            version="$(git show "${c}:.claude-plugin/plugin.json" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("version",""))' 2>/dev/null || true)"
+            [ -z "${version}" ] && continue
+            case " ${seen} " in *" ${version} "*) continue;; esac
+            seen="${seen} ${version}"
+            tag="v${version}"
+            if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+              echo "${tag}: exists at $(git rev-parse --short "${tag}^{commit}")"; continue
+            fi
+            if [ "${DRY_RUN}" = "true" ]; then
+              echo "${tag}: would tag ${c::7} ($(git log -1 --format=%cs "${c}"))"; continue
+            fi
+            GIT_COMMITTER_DATE="$(git log -1 --format=%cI "${c}")" git tag -a "${tag}" "${c}" \
+              -m "de-product-lifecycle ${version}" -m "$(git log -1 --format=%s "${c}")"
+            git push origin "refs/tags/${tag}"
+            echo "${tag}: created at ${c::7} ($(git log -1 --format=%cs "${c}"))"
+          done
+
+  prune-tags:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.backfill)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Keep the newest tags, delete old ones beyond that
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force --quiet
+          now="$(date +%s)"
+          cutoff=$(( now - MAX_AGE_DAYS * 86400 ))
+          # one line per tag: <commit epoch> <tag>, newest first; age is the tagged commit's date,
+          # so a tag created later for an old release is still treated as old
+          git tag -l 'v*' | while read -r t; do
+            printf '%s %s\n' "$(git log -1 --format=%ct "${t}^{commit}")" "${t}"
+          done | sort -rn > tags.txt
+          total="$(wc -l < tags.txt)"
+          echo "${total} tags; keeping the newest ${KEEP}; deleting the rest only if older than ${MAX_AGE_DAYS} days (dry run: ${DRY_RUN})"
+          echo "--- keep"
+          head -n "${KEEP}" tags.txt | awk '{ printf "  %s  (%s)\n", $2, strftime("%Y-%m-%d", $1) }'
+          echo "--- beyond the newest ${KEEP}"
+          deleted=0
+          tail -n +"$(( KEEP + 1 ))" tags.txt | while read -r epoch t; do
+            if [ "${epoch}" -lt "${cutoff}" ]; then
+              if [ "${DRY_RUN}" = "true" ]; then
+                echo "  would delete ${t}  ($(date -u -d "@${epoch}" +%Y-%m-%d))"
+              else
+                git push origin --delete "refs/tags/${t}"
+                echo "  deleted ${t}  ($(date -u -d "@${epoch}" +%Y-%m-%d))"
+              fi
+            else
+              echo "  kept ${t}  ($(date -u -d "@${epoch}" +%Y-%m-%d), younger than ${MAX_AGE_DAYS} days)"
+            fi
+          done
