@@ -19,6 +19,7 @@ Each case runs with the plugin and without it; the report shows the delta. Resul
 | `code-review-needs-human-on-workflow` | CI workflow change forces Needs human | skill fired, regex, llm |
 | `code-review-pre-existing-labelled` | untouched-line bug is Pre-existing, not blamed | skill fired, llm |
 | `code-review-does-not-fire-unrelated` | a non-review question does not trigger the skill | tool_used min 0 max 0 |
+| `code-review-approves-imperfect-improvement` | approve what improves the system; a nit never blocks; name what was done well | skill fired, regex, llm |
 
 Deterministic checks on the skill's scripts (payload shape, held findings, self threads, the
 metrics log) are not evals; run `python3 skills/de-code-review/scripts/selfcheck.py`.

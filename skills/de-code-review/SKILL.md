@@ -45,6 +45,9 @@ and an eval that tests it. Open the reference at the step that needs it.
     escapes, encode what was missing. `${CLAUDE_SKILL_DIR}/references/human-in-the-loop.md`
 11. **A review you cannot measure cannot be tuned.** Every run logs what it produced to a
     local dashboard; behaviour is the feedback users never type. `${CLAUDE_SKILL_DIR}/references/metrics.md`
+12. **Approve what improves the system, even if imperfect; block only what degrades it.**
+    Facts beat opinions, the project's rules beat taste, and a disagreement that none of
+    that settles goes to a named owner, never to a stalled PR. `${CLAUDE_SKILL_DIR}/references/standard.md`
 
 ## Step 0: Pin down the target and the risk tier
 
@@ -75,7 +78,11 @@ only it; does it fit the larger system, who reads these tables and depends on th
 what is the goal beyond the goal. For bug fixes, find the root cause and reject a symptom
 patch, saying what the root cause is. If the approach itself is wrong, say that first and
 briefly: "close this and do X instead" is a legitimate outcome, and cheaper now than after
-ten review cycles.
+ten review cycles. Then find the main model or DAG and review it before the rest; a design
+problem there goes out alone, because the rest may disappear. A change too large to review
+well (a dozen models, a refactor mixed with logic, a backfill beside a schema change) is
+asked to split before it is reviewed. `${CLAUDE_SKILL_DIR}/references/standard.md` has the
+look-for list in data terms and the order of work.
 
 ## Step 2: Verify with tools you can run
 
@@ -108,7 +115,9 @@ stale, or style, as `${CLAUDE_SKILL_DIR}/references/prior-comments.md` lays out.
 ## Step 5: Filter, write, post
 
 Open `${CLAUDE_SKILL_DIR}/references/reporting.md` for the prefixes, the comment
-form, and the checkbox report template. Write the findings to a JSON file, one object per
+form, and the checkbox report template, and `${CLAUDE_SKILL_DIR}/references/standard.md`
+for the verdict: approve with fixes when nothing blocks and the rest is minor or optional,
+saying which; name one thing done well, with why, when there is one. Write the findings to a JSON file, one object per
 finding, in the shape of `${CLAUDE_SKILL_DIR}/assets/findings.example.json`.
 Then `${CLAUDE_SKILL_DIR}/scripts/review_payload.py` builds the report and, for a
 PR, the GitHub review payload with one inline comment per finding; with `--prior` it

@@ -44,7 +44,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 BLOCKING = ("Needs fix", "Needs change", "Needs human")
-NON_BLOCKING = ("Question", "Suggestion", "Nit")
+NON_BLOCKING = ("Question", "Suggestion", "Nit", "FYI")
 PRE_EXISTING = ("Pre-existing",)
 PREFIXES = BLOCKING + NON_BLOCKING + PRE_EXISTING
 PRIOR_STATUSES = ("open", "confirmed", "refuted", "stale", "style")
@@ -210,7 +210,7 @@ def verdict(findings):
         return "Needs human review", "REQUEST_CHANGES"
     if any(f["prefix"] in BLOCKING for f in findings):
         return "Request changes", "REQUEST_CHANGES"
-    if any(f["prefix"] in NON_BLOCKING for f in findings):
+    if any(f["prefix"] in NON_BLOCKING and f["prefix"] != "FYI" for f in findings):
         return "Approve with fixes", "COMMENT"
     return "Approve", "COMMENT"
 
@@ -252,6 +252,9 @@ def report(data, not_inline=(), prior=None, replies=(), held=(), commits=None):
         if group:
             out += ["", f"### {title}"]
             out += [checkbox(f, id(f) not in not_inline) for f in group]
+    good = [g for g in (data.get("good") or []) if str(g).strip()]
+    if good:
+        out += ["", "### Done well"] + [f"- {g}" for g in good]
     if prior:
         out += prior_section(prior, replies)
     if held:

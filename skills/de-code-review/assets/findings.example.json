@@ -59,6 +59,15 @@
       "claim": "`NOT IN (SELECT customer_id FROM deleted)` returns no rows when `deleted` holds a null id.",
       "evidence": "`deleted.customer_id` is nullable per `schema.yml`.",
       "fix": "Use `NOT EXISTS`; file as a follow-up, not this PR."
+    },
+    {
+      "path": "models/marts/fct_orders.sql",
+      "line": 12,
+      "prefix": "FYI",
+      "claim": "dbt 1.9's `microbatch` incremental strategy handles late-arriving data by event time without a hand-rolled lookback; worth a look for the next model, not this PR."
     }
+  ],
+  "good": [
+    "The dedup CTE is back with a `unique` test on `order_id`, so the grain is now enforced where it is defined."
   ]
 }

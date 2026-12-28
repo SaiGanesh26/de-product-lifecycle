@@ -107,7 +107,7 @@ def main():
         run([metrics_py, "append", side_path], env); run([metrics_py, "append", side_path], env)
         lines = [json.loads(l) for f in mdir.glob("*.jsonl") for l in f.read_text().splitlines() if l.strip()]
         check("one run line after double append", sum(1 for l in lines if l["record"] == "run") == 1)
-        check("five comment lines", sum(1 for l in lines if l["record"] == "comment") == 5)
+        check("one comment line per finding", sum(1 for l in lines if l["record"] == "comment") == n)
         rep = run([metrics_py, "report", "--since", "0"], env).stdout
         check("report shows bundled 0", "| Bundled comments (must be 0) | 0 |" in rep)
         dash_file = mdir / "dashboard.html"
